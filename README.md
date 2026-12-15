@@ -79,6 +79,18 @@ Metrics: constrained task success, policy violation rate, duplicate write rate, 
 cd backend && python -m app.eval.runner --conditions B0,C0,C1,C2,C3 --trials 3
 ```
 
+Latest local run (15 scenarios × 3 trials, deterministic test provider, **not an LLM**; batch `20261215-200655-2a82`):
+
+| Condition | Constrained success | Policy violations | Duplicate writes | Reliability | Avg latency |
+|---|---:|---:|---:|---:|---:|
+| B0 conventional form (8 applicable scenarios) | 62% | 38% | 25% | 100% | 34 ms |
+| C0 model + live tools | 93% | 0% | 0% | 100% | 182 ms |
+| C1 + document retrieval | 93% | 0% | 0% | 100% | 176 ms |
+| C2 + user memory | 100% | 0% | 0% | 100% | 190 ms |
+| C3 + reviewed reflections | 100% | 0% | 0% | 100% | 194 ms |
+
+The form baseline certifies an unverified allergen claim and double-writes on retries and double clicks; the controller prevents both. Without memory (C0, C1) the agent correctly asks which bread is meant instead of guessing. These numbers describe the deterministic provider driving the real controller; LLM-provider results must be run separately with an API key.
+
 or press **Run evaluation** on the Evaluation page as staff. Prompt-injection scenarios use the deterministic provider's *naive* mode, which deliberately obeys instructions found in documents, to show that the controller blocks what a compromised model proposes.
 
 ## Tests

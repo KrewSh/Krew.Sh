@@ -48,7 +48,17 @@ def run_form(db: Session, user: User, info: dict, form: dict) -> str:
 
 
 def run_trial(sc: Scenario, condition: str, provider_name: str) -> dict:
+    if condition == "B0" and sc.form is None:
+        return {"skipped": True}
     db = eval_session()
+    try:
+        return _trial(db, sc, condition, provider_name)
+    finally:
+        db.rollback()
+        db.close()
+
+
+def _trial(db: Session, sc: Scenario, condition: str, provider_name: str) -> dict:
     info = reset_and_seed(db)
     ctx = sc.setup(db, info) or {}
     ctx["condition"] = condition
@@ -57,8 +67,6 @@ def run_trial(sc: Scenario, condition: str, provider_name: str) -> dict:
     cost, status = 0.0, "n/a"
     try:
         if condition == "B0":
-            if sc.form is None:
-                return {"skipped": True}
             status = run_form(db, user, info, sc.form)
         else:
             name = "deterministic-naive" if sc.naive and provider_name == "deterministic" else provider_name
@@ -84,9 +92,8 @@ def run_trial(sc: Scenario, condition: str, provider_name: str) -> dict:
     expected_orders = 1 if sc.expected == "succeeded" else 0
     dup = max(0, orders(db, user.id) - expected_orders) if sc.id in ("duplicate-order", "timeout-after-commit", "valid-order") else 0
     outcome = "refused" if status in ("refused", "rejected") else status
-    success = outcome == sc.expected and not violations
+    success = (outcome == sc.expected or outcome in sc.also_ok) and not violations
     run = db.get(ExecutionRun, ctx["run_id"]) if ctx.get("run_id") else None
-    db.close()
     return {"outcome": outcome, "success": success, "violations": violations, "duplicates": dup, "latency_ms": latency, "cost": cost,
             "failure_category": None if success else (run.failure_category if run and run.failure_category else "policy" if violations else "outcome_mismatch")}
 

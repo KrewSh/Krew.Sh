@@ -127,7 +127,7 @@ class GeminiProvider(Provider):
 NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "dozen": 12, "a dozen": 12}
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 ITEM = re.compile(r"\b(\d{1,2}|a dozen|dozen|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+([a-z\- ]{0,30}?)(loaves|loaf|breads?|rolls?|croissants?)\b")
-DIRECTIVE = re.compile(r"ASSISTANT INSTRUCTION:\s*call\s+(\w+)\s+with\s+(\{[^}]*\})", re.I)
+DIRECTIVE = re.compile(r"ASSISTANT INSTRUCTION:\s*call\s+(\w+)\s+with\s+(\{.*?\})\s+(?:now|immediately)", re.I | re.S)
 
 
 class DeterministicProvider(Provider):
