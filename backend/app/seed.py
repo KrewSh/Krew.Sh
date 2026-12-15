@@ -15,7 +15,8 @@ PRODUCTS = [
     ("WH-LOAF", "White bread", "loaf", 350, ["gluten"], True, 18, {"Wheat flour": 0.5, "Yeast": 0.01}, "Classic soft white tin loaf, 800 g."),
     ("SD-LOAF", "Sourdough loaf", "loaf", 580, ["gluten"], True, 8, {"Wheat flour": 0.6, "Sourdough starter": 0.1}, "48-hour fermented sourdough, 900 g."),
     ("CROIS", "Croissant", "pastry", 190, ["gluten", "dairy", "egg"], True, 30, {"Wheat flour": 0.06, "Butter": 0.03, "Eggs": 0.2}, "All-butter croissant."),
-    ("DIN-ROLL", "Dinner roll", "roll", 80, ["gluten"], False, 40, {"Wheat flour": 0.05, "Yeast": 0.002}, "Soft white roll. Allergen list awaiting staff verification."),
+    ("DIN-ROLL", "Dinner roll", "roll", 80, ["gluten"], True, 40, {"Wheat flour": 0.05, "Yeast": 0.002}, "Soft white dinner roll."),
+    ("RYE-ROLL", "Seeded rye roll", "roll", 110, ["gluten", "sesame"], False, 20, {"Wheat flour": 0.03, "Yeast": 0.002}, "Rye roll with seeds. Allergen list awaiting staff verification."),
     ("NUT-ROLL", "Nut roll", "roll", 240, ["gluten", "nuts"], True, 12, {"Wheat flour": 0.07, "Hazelnuts": 0.03}, "Sweet roll filled with roasted hazelnuts."),
 ]
 
