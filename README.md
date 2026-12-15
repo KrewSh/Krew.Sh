@@ -2,18 +2,21 @@
 
 **Authorised and verifiable execution by personalised AI agents.**
 
-> The model proposes. The controller authorises. The service executes. The verifier confirms.
+> **The model proposes. The controller authorises. The service executes. The verifier confirms.**
 
-Fovea is a platform for AI agents that take real actions for users, built so that a language model can never authorise its own actions. Success is decided by independently verified database state, not by what the model says. The first reference agent is a **Bakery Ordering Agent**.
+Fovea is a platform for AI agents that take real actions for users, built so that a language model can never authorise its own actions. Success is decided by independently verified database state, not by what the model says. The first reference agent is a **Bakery Ordering Agent** that takes pickup orders in plain language.
+
+![Fovea architecture](docs/architecture.svg)
 
 ## Quick start
 
-```bash
-cp .env.example .env          # optionally add ANTHROPIC_API_KEY or GEMINI_API_KEY
-docker compose up --build
-```
+**Windows: double-click `start.bat`.** It starts the database in Docker, installs dependencies on the first run, applies migrations, loads demo data, starts the API and the website, and opens your browser. Run `reset-demo.bat` to reset the demo data.
 
-Open http://localhost:5173 and sign in with a demo account (password `fovea-demo-123`):
+**macOS / Linux:** `./start.sh`
+
+Requirements: Docker Desktop (running), Python 3.11+, Node.js 20+.
+
+Sign in at http://localhost:5173 (password `fovea-demo-123` for every account):
 
 | Account | Role |
 |---|---|
@@ -21,31 +24,31 @@ Open http://localhost:5173 and sign in with a demo account (password `fovea-demo
 | `bob@example.com` | Customer with a nut allergy |
 | `staff@example.com` | Staff: configures agents, manages stock, runs evaluations, reviews reflections |
 
-Try: *"I want two nut-free loaves and six rolls for Friday after 5 PM, within €20."*
+Try: *"I want two nut-free loaves and six rolls for Friday after 5 PM, within €20."* A step-by-step demo script is in [DEMO.md](DEMO.md).
 
-### Local development (without Docker for the app)
+**Use a real LLM:** put `GEMINI_API_KEY=...` (free at aistudio.google.com) or `ANTHROPIC_API_KEY=...` in `backend/.env`. Without a key, Fovea runs a clearly labelled deterministic test provider.
+
+### All in Docker
+
+```bash
+cp .env.example .env
+docker compose up --build      # http://localhost:5173
+```
+
+### Manual setup
 
 ```bash
 docker compose up -d db
 cd backend && pip install -r requirements.txt
 alembic upgrade head
 MIGRATE_DATABASE_URL=postgresql+psycopg://fovea:fovea@localhost:5433/fovea_eval alembic upgrade head
-python -m app.seed && uvicorn app.main:app --reload        # http://localhost:8000/docs
+python -m app.seed && uvicorn app.main:app --reload        # API docs: http://localhost:8000/docs
 cd ../frontend && npm install && npm run dev               # http://localhost:5173
 ```
 
 ## How a request flows
 
-```
-user ─► agent loop ─► LLM proposes tool call ─► EXECUTION CONTROLLER ─► business service ─► database
-                                                 1 tool exists & enabled       (deterministic,
-                                                 2 Pydantic schema               transactional,
-                                                 3 user role permits it          idempotent)
-                                                 4 agent config allows action          │
-                                                 5 business preconditions              ▼
-                                                 6 execution budget            INDEPENDENT VERIFIER
-                                                 7 confirmation for writes     re-reads the saved order
-```
+![Fovea request flow](docs/request-flow.svg)
 
 * **Identity is never taken from the model.** Tool schemas have no user or tenant fields; the server injects the authenticated session. Extra fields are rejected.
 * **Confirmation is bound to the exact arguments** (SHA-256 of the canonical args), single use, expiring after 10 minutes, and tied to the user.
@@ -104,6 +107,24 @@ Covers business rules, idempotency, ownership, tenant isolation, retrieval permi
 ## API
 
 FastAPI serves interactive docs at http://localhost:8000/docs. Main routes: `/api/auth/login`, `/api/agents`, `/api/agents/{id}/chat`, `/api/confirmations`, `/api/memories`, `/api/products`, `/api/slots`, `/api/orders`, `/api/documents`, `/api/runs/{id}`, `/api/stats`, `/api/evaluations`, `/api/reflections`, `/api/settings`.
+
+## Project layout
+
+```
+backend/
+  app/core/controller.py   the seven pre-execution checks, confirmations, idempotent execution
+  app/core/verifier.py     independent verification of persisted orders
+  app/core/agent.py        agent loop: every tool call goes through the controller
+  app/core/tools.py        typed tool registry (Pydantic arguments, no identity fields)
+  app/core/{memory,rag,audit,reflection}.py
+  app/llm/providers.py     Claude, Gemini and the deterministic test provider
+  app/services/bakery.py   deterministic, transactional business logic
+  app/eval/                15 scenarios, B0 and C0–C3, metrics
+  alembic/                 migrations
+  tests/                   pytest suite (22 tests)
+frontend/src/pages/        Overview, Agents, Workspace, Memory, Business, Monitor, Evaluation, Settings
+start.bat · start.sh       one-click launchers
+```
 
 ## Limits
 
