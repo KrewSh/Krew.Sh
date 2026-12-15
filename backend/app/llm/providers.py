@@ -108,10 +108,19 @@ class GeminiProvider(Provider):
             "tools": [{"functionDeclarations": [{"name": t["name"], "description": t["description"], "parametersJsonSchema": t["input_schema"]} for t in tools]}],
             "generationConfig": {"temperature": 0, **({"thinkingConfig": {"thinkingBudget": 0}} if self.model.startswith("gemini-2.5") else {})},
         }
-        try:
-            r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", json=body, headers={"x-goog-api-key": self.key}, timeout=60)
-        except httpx.HTTPError as e:
-            raise ProviderError("Could not reach the model API.") from e
+        # Free-tier quotas are per model: on 429/503 fall back to lighter models.
+        r = None
+        for model in dict.fromkeys([self.model, "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]):
+            if not model.startswith("gemini-2.5"):
+                body["generationConfig"].pop("thinkingConfig", None)
+            try:
+                r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", json=body, headers={"x-goog-api-key": self.key}, timeout=60)
+            except httpx.HTTPError as e:
+                raise ProviderError("Could not reach the model API.") from e
+            if r.status_code not in (404, 429, 503):
+                break
+        if r.status_code in (429, 503):
+            raise ProviderError("The free Gemini tier is busy. Wait 30 seconds and try again.")
         if r.status_code != 200:
             raise ProviderError(f"Model API error ({r.status_code}).")
         data = r.json()
