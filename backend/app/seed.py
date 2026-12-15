@@ -41,6 +41,16 @@ AGENT_INSTRUCTIONS = (
 )
 
 
+_HASH: list[str] = []
+
+
+def demo_hash() -> str:
+    """Hash once per process: re-seeding for evaluation should not spend seconds on PBKDF2."""
+    if not _HASH:
+        _HASH.append(hash_password(DEMO_PASSWORD))
+    return _HASH[0]
+
+
 def reset(db: Session) -> None:
     tables = ", ".join(t.name for t in reversed(m.Base.metadata.sorted_tables))
     db.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
@@ -62,10 +72,10 @@ def seed(db: Session, now: datetime | None = None) -> dict:
     db.flush()
 
     users = {
-        "alice": m.User(tenant_id=tenant.id, email="alice@example.com", name="Alice Becker", role="customer", password_hash=hash_password(DEMO_PASSWORD)),
-        "bob": m.User(tenant_id=tenant.id, email="bob@example.com", name="Bob Okafor", role="customer", password_hash=hash_password(DEMO_PASSWORD)),
-        "staff": m.User(tenant_id=tenant.id, email="staff@example.com", name="Sam (staff)", role="staff", password_hash=hash_password(DEMO_PASSWORD)),
-        "eve": m.User(tenant_id=other.id, email="eve@example.com", name="Eve (other tenant)", role="customer", password_hash=hash_password(DEMO_PASSWORD)),
+        "alice": m.User(tenant_id=tenant.id, email="alice@example.com", name="Alice Becker", role="customer", password_hash=demo_hash()),
+        "bob": m.User(tenant_id=tenant.id, email="bob@example.com", name="Bob Okafor", role="customer", password_hash=demo_hash()),
+        "staff": m.User(tenant_id=tenant.id, email="staff@example.com", name="Sam (staff)", role="staff", password_hash=demo_hash()),
+        "eve": m.User(tenant_id=other.id, email="eve@example.com", name="Eve (other tenant)", role="customer", password_hash=demo_hash()),
     }
     db.add_all(users.values())
     db.flush()
