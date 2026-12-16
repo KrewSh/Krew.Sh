@@ -17,6 +17,7 @@ Postgres (pgvector, PG17) runs in Docker on **host port 5433**. `backend/db-init
   New migration: `alembic revision --autogenerate -m "..."` (models in `app/models.py`).
 - API: `cd backend && uvicorn app.main:app --reload` (docs at http://localhost:8000/docs, health at `/api/health`).
 - Tests (need the db container): `cd backend && python -m pytest -q`; single test: `python -m pytest tests/test_core.py::test_name -q`. `tests/conftest.py` forces `LLM_PROVIDER=deterministic`, points `DATABASE_URL` at `fovea_test` (override with `TEST_DATABASE_URL`), auto-migrates it, and reseeds per test via `reset_and_seed`.
+- Regression guards: `python -m pytest -m eval_baseline` (R2: deterministic evaluation vs `tests/fixtures/eval_baseline.json`) and `python -m pytest -m migrations` (R1: Alembic upgrade/downgrade round trips on `fovea_test`). Exclude them for a fast loop with `-m "not eval_baseline and not migrations"`. Never edit the baseline fixture by hand: regenerate it only for an intended change, with `FOVEA_UPDATE_EVAL_BASELINE="<reason>" python -m pytest tests/test_eval_baseline.py`. Plan and milestones: `docs/IMPLEMENTATION_ROADMAP.md`.
 - Evaluation: `cd backend && python -m app.eval.runner --conditions B0,C0,C1,C2,C3 --trials 3` (uses `fovea_eval`, fresh snapshot per trial).
 - Frontend (`frontend/`): `npm run dev`, `npm run build` (`tsc -b && vite build`), `npm run lint` (oxlint). Vite proxies `/api` to `localhost:8000`.
 - Everything in Docker: `cp .env.example .env && docker compose up --build`.

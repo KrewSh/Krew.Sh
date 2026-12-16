@@ -160,7 +160,7 @@ Conversation continuation: the new run receives the previous run's `messages`, i
 
 ## 7. Tests and evaluation
 
-**pytest (`backend/tests`, 18 functions, one parametrised ×4 = 21 cases; the README says 22).** The suite uses the `fovea_test` database, the deterministic provider and a fresh seed for each test.
+**pytest (`backend/tests`, 19 functions, one parametrised ×4 = 22 cases, matching the README; verified by running the suite during M1.0).** The suite uses the `fovea_test` database, the deterministic provider and a fresh seed for each test.
 - `test_bakery.py`: deterministic quote, stock and slot effects, idempotent replay and conflict, rejection with no side effects (stock, budget, full slot, empty order), cancel restoring stock plus ownership, tenant isolation, past slot.
 - `test_core.py`: the README example end to end, clarification without memory, confirmation binding (tampered or reused), expiry, timeout reconciliation, controller denials, budget stop, prompt injection, unverified allergen, redaction.
 - `test_rag_memory.py`: filter applied before ranking, memory scope, expiry and withdrawal.
@@ -218,7 +218,7 @@ C4 (LoRA) and C5 (DPO) are documented but don't exist. Embeddings are hashing-ba
 | Auth / RBAC | Partial | JWT, PBKDF2, customer, staff and admin roles | Rate limiting, secret enforcement, revocation, user management |
 | Agent config versioning | Done | Immutable versions with validated limits | Rollback or activation, creating new agents |
 | Evaluation | Done (deterministic) | 15 scenarios, B0 and C0–C3, metrics, UI | Background jobs, tenant scoping, LLM provider from the UI |
-| Tests | Partial | 21 pytest cases at service and core level | API-level, auth, concurrency, reflection and frontend tests |
+| Tests | Partial | 22 pytest cases at service and core level | API-level, auth, concurrency, reflection and frontend tests |
 | LLM providers | Done | Anthropic, Gemini, deterministic (and naive) | Model fallback, per-tenant budget or cost caps |
 
 ---
