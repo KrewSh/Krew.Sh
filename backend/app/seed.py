@@ -20,8 +20,9 @@ PRODUCTS = [
     ("NUT-ROLL", "Nut roll", "roll", 240, ["gluten", "nuts"], True, 12, {"Wheat flour": 0.07, "Hazelnuts": 0.03}, "Sweet roll filled with roasted hazelnuts."),
 ]
 
-INGREDIENTS = [("Wheat flour", 40.0, "kg"), ("Whole-wheat flour", 12.0, "kg"), ("Yeast", 1.5, "kg"), ("Sourdough starter", 3.0, "kg"),
-               ("Butter", 4.0, "kg"), ("Eggs", 60.0, "pcs"), ("Hazelnuts", 2.0, "kg")]
+# name, stock, unit, reorder level (stock at or below it is shown as low; butter starts low for the demo)
+INGREDIENTS = [("Wheat flour", 40.0, "kg", 10.0), ("Whole-wheat flour", 12.0, "kg", 3.0), ("Yeast", 1.5, "kg", 0.3), ("Sourdough starter", 3.0, "kg", 0.5),
+               ("Butter", 4.0, "kg", 5.0), ("Eggs", 60.0, "pcs", 24.0), ("Hazelnuts", 2.0, "kg", 0.5)]
 
 DOCUMENTS = [
     ("Allergen policy", "public", None, "All products contain gluten. Nut rolls contain hazelnuts and are made on shared equipment. "
@@ -81,7 +82,7 @@ def seed(db: Session, now: datetime | None = None) -> dict:
     db.add_all(users.values())
     db.flush()
 
-    ing = {name: m.Ingredient(tenant_id=tenant.id, name=name, stock=stock, unit=unit) for name, stock, unit in INGREDIENTS}
+    ing = {name: m.Ingredient(tenant_id=tenant.id, name=name, stock=stock, unit=unit, reorder_level=level) for name, stock, unit, level in INGREDIENTS}
     db.add_all(ing.values())
     db.flush()
     for sku, name, cat, price, allergens, verified, on_hand, recipe, desc in PRODUCTS:
@@ -91,6 +92,8 @@ def seed(db: Session, now: datetime | None = None) -> dict:
         db.add(m.Inventory(product_id=p.id, tenant_id=tenant.id, on_hand=on_hand))
         for iname, qty in recipe.items():
             db.add(m.ProductIngredient(product_id=p.id, ingredient_id=ing[iname].id, qty_per_unit=qty))
+        if sku == "CROIS":  # one planned production task so the Production tab has something to complete
+            db.add(m.ProductionBatch(tenant_id=tenant.id, product_id=p.id, quantity=24, status="planned", created_by=users["staff"].id))
 
     # Pickup slots: next 8 days, 2-hour windows from 07:00 to 19:00 (UTC for simplicity).
     start = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)

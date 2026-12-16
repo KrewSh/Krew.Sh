@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from app.models import Ingredient, Inventory, Order, OrderItem, PickupSlot, Product, ProductIngredient, User
+from app.models import Ingredient, Inventory, Order, OrderItem, PickupSlot, Product, ProductIngredient, ProductionBatch, User
 
 MAX_ITEMS_PER_ORDER = 50
 
@@ -214,3 +214,125 @@ def order_view(db: Session, o: Order) -> dict:
         "slot": {"id": slot.id, "starts_at": slot.starts_at, "ends_at": slot.ends_at} if slot else None,
         "items": [{"product_id": i.product_id, "name": db.get(Product, i.product_id).name, "quantity": i.quantity, "unit_price_cents": i.unit_price_cents} for i in o.items],  # type: ignore[union-attr]
     }
+
+
+# ---------------------------------------------------------------- ingredients and production
+# Lock order used everywhere: ingredient rows (by id), then inventory rows (by product id).
+# Orders never lock ingredients, so these functions cannot deadlock with order placement.
+MAX_BATCH = 500
+
+
+def _staff(user: User) -> None:
+    if user.role not in ("staff", "admin"):
+        raise BusinessError("forbidden", "Only staff can manage ingredients and production.")
+
+
+def _locked(db: Session, model, *where):
+    return db.scalar(select(model).where(*where).with_for_update().execution_options(populate_existing=True))
+
+
+def adjust_ingredient(db: Session, user: User, ingredient_id: int, delta: float) -> Ingredient:
+    """Adds (delivery) or removes (waste, stock-take correction) ingredient stock. Refuses to go below zero."""
+    try:
+        _staff(user)
+        if delta == 0 or abs(delta) > 100_000:
+            raise BusinessError("invalid_quantity", "Enter a non-zero amount.")
+        ing = _locked(db, Ingredient, Ingredient.id == ingredient_id)
+        if ing is None or ing.tenant_id != user.tenant_id:
+            raise BusinessError("not_found", "Ingredient not found.")
+        new = round(ing.stock + delta, 3)
+        if new < 0:
+            raise BusinessError("insufficient_ingredient", f"Only {ing.stock:g} {ing.unit} of {ing.name} in stock; cannot remove {abs(delta):g}.")
+        ing.stock = new
+        db.commit()
+        return ing
+    except BusinessError:
+        db.rollback()
+        raise
+
+
+def batch_requirements(db: Session, batch: ProductionBatch) -> list[dict]:
+    """Ingredients needed for a batch, compared with current stock (read-only, for display and checks)."""
+    rows = db.execute(select(ProductIngredient, Ingredient).join(Ingredient).where(ProductIngredient.product_id == batch.product_id).order_by(Ingredient.id)).all()
+    return [{"ingredient_id": ing.id, "name": ing.name, "unit": ing.unit, "needed": round(pi.qty_per_unit * batch.quantity, 3),
+             "in_stock": ing.stock, "enough": ing.stock + 1e-9 >= round(pi.qty_per_unit * batch.quantity, 3)} for pi, ing in rows]
+
+
+def plan_batch(db: Session, user: User, product_id: int, quantity: int) -> ProductionBatch:
+    """Records a production task. Nothing is consumed until it is completed."""
+    try:
+        _staff(user)
+        if not 1 <= quantity <= MAX_BATCH:
+            raise BusinessError("invalid_quantity", f"Batch size must be between 1 and {MAX_BATCH}.")
+        p = db.get(Product, product_id)
+        if p is None or p.tenant_id != user.tenant_id:
+            raise BusinessError("unknown_product", "Product not found.")
+        if not db.scalar(select(ProductIngredient.ingredient_id).where(ProductIngredient.product_id == product_id).limit(1)):
+            raise BusinessError("no_recipe", f"{p.name} has no recipe, so it cannot be produced here.")
+        batch = ProductionBatch(tenant_id=user.tenant_id, product_id=product_id, quantity=quantity, status="planned", created_by=user.id)
+        db.add(batch)
+        db.commit()
+        return batch
+    except BusinessError:
+        db.rollback()
+        raise
+
+
+def complete_batch(db: Session, user: User, batch_id: int) -> ProductionBatch:
+    """Bakes a planned batch in one transaction: checks and deducts every recipe ingredient, adds the
+    units to product stock and marks the batch completed. If any ingredient is short, nothing changes.
+    The batch row is locked, so completing twice (double click, two staff) cannot consume twice."""
+    try:
+        _staff(user)
+        batch = _locked(db, ProductionBatch, ProductionBatch.id == batch_id)
+        if batch is None or batch.tenant_id != user.tenant_id:
+            raise BusinessError("not_found", "Production task not found.")
+        if batch.status != "planned":
+            raise BusinessError("not_planned", f"This production task is already {batch.status}.")
+        recipe = db.execute(select(ProductIngredient.ingredient_id, ProductIngredient.qty_per_unit)
+                            .where(ProductIngredient.product_id == batch.product_id).order_by(ProductIngredient.ingredient_id)).all()
+        if not recipe:
+            raise BusinessError("no_recipe", "This product has no recipe.")
+        short = []
+        locked = []
+        for ingredient_id, per_unit in recipe:
+            ing = _locked(db, Ingredient, Ingredient.id == ingredient_id)
+            need = round(per_unit * batch.quantity, 3)
+            if ing.stock + 1e-9 < need:
+                short.append(f"{ing.name} (need {need:g} {ing.unit}, have {ing.stock:g})")
+            locked.append((ing, need))
+        if short:
+            raise BusinessError("insufficient_ingredient", "Not enough ingredients: " + ", ".join(short) + ".", {"short": short})
+        for ing, need in locked:
+            ing.stock = max(0.0, round(ing.stock - need, 3))
+        inv = _locked(db, Inventory, Inventory.product_id == batch.product_id)
+        inv.on_hand += batch.quantity
+        batch.status, batch.completed_at = "completed", datetime.now(timezone.utc)
+        db.commit()
+        return batch
+    except BusinessError:
+        db.rollback()
+        raise
+
+
+def cancel_batch(db: Session, user: User, batch_id: int) -> ProductionBatch:
+    try:
+        _staff(user)
+        batch = _locked(db, ProductionBatch, ProductionBatch.id == batch_id)
+        if batch is None or batch.tenant_id != user.tenant_id:
+            raise BusinessError("not_found", "Production task not found.")
+        if batch.status != "planned":
+            raise BusinessError("not_planned", f"This production task is already {batch.status}.")
+        batch.status = "cancelled"
+        db.commit()
+        return batch
+    except BusinessError:
+        db.rollback()
+        raise
+
+
+def batch_view(db: Session, batch: ProductionBatch) -> dict:
+    p = db.get(Product, batch.product_id)
+    req = batch_requirements(db, batch) if batch.status == "planned" else []
+    return {"id": batch.id, "product_id": batch.product_id, "product": p.name if p else None, "quantity": batch.quantity, "status": batch.status,
+            "created_at": batch.created_at, "completed_at": batch.completed_at, "requirements": req, "can_complete": batch.status == "planned" and all(r["enough"] for r in req)}

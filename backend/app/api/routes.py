@@ -11,7 +11,7 @@ from app.db import get_db
 from app.eval.runner import metrics, run_batch
 from app.llm.providers import ProviderError, gemini_cap, get_provider
 from app.models import (Agent, AgentConfig, AuditEvent, Document, EvaluationResult, ExecutionRun, Ingredient, Inventory, Memory, Order,
-                        PickupSlot, Product, Reflection, ToolCall, User)
+                        PickupSlot, Product, ProductIngredient, ProductionBatch, Reflection, ToolCall, User)
 from app.security import current_user, issue_token, require_staff, verify_password
 from app.services import bakery as b
 
@@ -238,23 +238,86 @@ def patch_product(product_id: int, body: ProductPatch, user: User = Depends(requ
     return {"ok": True}
 
 
+def _ingredient_view(db: Session, i: Ingredient) -> dict:
+    used_by = db.scalars(select(Product.name).join(ProductIngredient, ProductIngredient.product_id == Product.id).where(ProductIngredient.ingredient_id == i.id).order_by(Product.name)).all()
+    return {"id": i.id, "name": i.name, "stock": i.stock, "unit": i.unit, "reorder_level": i.reorder_level,
+            "status": "out" if i.stock <= 0 else "low" if i.stock <= i.reorder_level else "ok", "used_by": list(used_by)}
+
+
 @router.get("/ingredients")
 def ingredients(user: User = Depends(require_staff), db: Session = Depends(get_db)):
-    return [{"id": i.id, "name": i.name, "stock": i.stock, "unit": i.unit} for i in db.scalars(select(Ingredient).where(Ingredient.tenant_id == user.tenant_id).order_by(Ingredient.name))]
+    return [_ingredient_view(db, i) for i in db.scalars(select(Ingredient).where(Ingredient.tenant_id == user.tenant_id).order_by(Ingredient.name))]
 
 
 class StockPatch(BaseModel):
-    stock: float = Field(ge=0, le=100_000)
+    stock: float | None = Field(None, ge=0, le=100_000)          # stock-take: set the counted amount
+    reorder_level: float | None = Field(None, ge=0, le=100_000)
 
 
 @router.patch("/ingredients/{ingredient_id}")
 def patch_ingredient(ingredient_id: int, body: StockPatch, user: User = Depends(require_staff), db: Session = Depends(get_db)):
-    i = db.get(Ingredient, ingredient_id)
+    i = db.scalar(select(Ingredient).where(Ingredient.id == ingredient_id).with_for_update())
     if i is None or i.tenant_id != user.tenant_id:
         raise HTTPException(404, "Ingredient not found")
-    i.stock = body.stock
+    if body.stock is not None:
+        i.stock = round(body.stock, 3)
+    if body.reorder_level is not None:
+        i.reorder_level = round(body.reorder_level, 3)
     db.commit()
-    return {"ok": True}
+    return _ingredient_view(db, i)
+
+
+class AdjustIn(BaseModel):
+    delta: float = Field(ge=-100_000, le=100_000)  # positive = delivery received, negative = used or wasted
+
+
+@router.post("/ingredients/{ingredient_id}/adjust")
+def adjust_ingredient(ingredient_id: int, body: AdjustIn, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return _ingredient_view(db, b.adjust_ingredient(db, user, ingredient_id, body.delta))
+    except b.BusinessError as e:
+        raise HTTPException(404 if e.code == "not_found" else 409 if e.code == "insufficient_ingredient" else 422, e.message)
+
+
+# ------------------------------------------------------------- production
+@router.get("/production")
+def production(user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    rows = db.scalars(select(ProductionBatch).where(ProductionBatch.tenant_id == user.tenant_id)
+                      .order_by((ProductionBatch.status != "planned"), ProductionBatch.id.desc()).limit(100))
+    return [b.batch_view(db, x) for x in rows]
+
+
+class BatchIn(BaseModel):
+    product_id: int
+    quantity: int = Field(ge=1, le=b.MAX_BATCH)
+
+
+def _batch_error(e: b.BusinessError) -> HTTPException:
+    return HTTPException(404 if e.code in ("not_found", "unknown_product") else 422 if e.code in ("invalid_quantity", "no_recipe") else 409, e.message)
+
+
+@router.post("/production")
+def plan_production(body: BatchIn, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return b.batch_view(db, b.plan_batch(db, user, body.product_id, body.quantity))
+    except b.BusinessError as e:
+        raise _batch_error(e)
+
+
+@router.post("/production/{batch_id}/complete")
+def complete_production(batch_id: int, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return b.batch_view(db, b.complete_batch(db, user, batch_id))
+    except b.BusinessError as e:
+        raise _batch_error(e)
+
+
+@router.post("/production/{batch_id}/cancel")
+def cancel_production(batch_id: int, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return b.batch_view(db, b.cancel_batch(db, user, batch_id))
+    except b.BusinessError as e:
+        raise _batch_error(e)
 
 
 @router.get("/slots")

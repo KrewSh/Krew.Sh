@@ -50,7 +50,7 @@ const tones = {
 };
 
 export function Badge({ tone = "gray", children, className }: { tone?: keyof typeof tones; children: ReactNode; className?: string }) {
-  return <span className={cn("inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset", tones[tone], className)}>{children}</span>;
+  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset", tones[tone], className)}>{children}</span>;
 }
 
 export const STATUS_TONE: Record<string, keyof typeof tones> = {
@@ -58,6 +58,8 @@ export const STATUS_TONE: Record<string, keyof typeof tones> = {
   failed: "red", rejected: "red", running: "gray", ok: "green", fail: "red", info: "gray",
   // order lifecycle
   confirmed: "blue", ready: "amber", collected: "green", no_show: "red", cancelled: "gray",
+  // stock and production
+  in_stock: "green", low_stock: "amber", out_of_stock: "red", planned: "blue", completed: "green", short_of_ingredients: "red",
 };
 
 export function StatusBadge({ status }: { status: string }) {
