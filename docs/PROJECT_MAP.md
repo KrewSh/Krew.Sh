@@ -235,7 +235,7 @@ C4 (LoRA) and C5 (DPO) are documented but don't exist. Embeddings are hashing-ba
 | Confirmation binding | Done | SHA-256 hash, single use, user-bound, 10-minute TTL, locked row | Expiring or cleaning up stale confirmations and runs |
 | Idempotent order write | Done | Unique (tenant, user, key), request hash, IntegrityError race handling | Deduplication across proposals (key is per proposal) |
 | Timeout reconciliation | Partial | Reconcile by key, then retry once | Only triggered by the test hook; real timeouts are unhandled |
-| Independent verifier | Done (orders) | `verifier.verify_order`: 9 checks | Cancel verification; a response to failures (alert or compensate) |
+| Independent verifier | Done (orders) | `verifier.verify_order`: 9 checks **[corrected: 10 named checks; `budget` and `allergen_constraints` run only when the request states a budget or allergens to avoid. The verifier is unchanged since this snapshot]** | Cancel verification; a response to failures (alert or compensate) |
 | Product catalogue | Partial | List, plus PATCH for price, active and allergen verification | Create or delete products, edit allergens, edit recipes |
 | Finished-goods inventory **[superseded, see change 3]** | Partial | `inventory.on_hand`, locked decrement on order, restore on cancel (now also locked, M1.1), additions from completed production | Movement ledger, audited adjustments, reservations, low-stock alerts (lock on cancel: done) |
 | Ingredient inventory **[superseded, see changes 4 and 5]** | Stub | Tables, recipe, PATCH stock, `ingredient_limit` shown in the UI | Consumption, production or baking runs, enforcement, reorder |
