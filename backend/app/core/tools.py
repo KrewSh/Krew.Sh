@@ -186,6 +186,8 @@ def precheck_cancel(ctx: ToolContext, a: CancelArgs) -> tuple[str, str] | None:
         return "reject", "Order not found or not yours."  # same message: do not reveal other users' orders
     if o.status == "cancelled":
         return "reject", "Order is already cancelled."
+    if o.status != "confirmed":
+        return "reject", f"Only confirmed orders can be cancelled; this order is {o.status.replace('_', '-')}."
     return None
 
 

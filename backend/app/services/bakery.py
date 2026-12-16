@@ -153,6 +153,8 @@ def cancel_order(db: Session, user: User, order_id: int) -> Order:
             raise BusinessError("forbidden", "You can only cancel your own orders.")
         if order.status == "cancelled":
             raise BusinessError("already_cancelled", "Order is already cancelled.")
+        if order.status != "confirmed":
+            raise BusinessError("not_cancellable", f"Only confirmed orders can be cancelled; this order is {order.status.replace('_', '-')}.")
         slot = db.scalar(select(PickupSlot).where(PickupSlot.id == order.slot_id).with_for_update().execution_options(**locked))
         if slot and slot.starts_at <= datetime.now(timezone.utc):
             raise BusinessError("too_late", "Orders cannot be cancelled after pickup has started.")
@@ -163,6 +165,34 @@ def cancel_order(db: Session, user: User, order_id: int) -> Order:
         if slot:
             slot.booked = max(0, slot.booked - 1)
         order.status = "cancelled"
+        db.commit()
+        return order
+    except BusinessError:
+        db.rollback()
+        raise
+
+
+# Order lifecycle after confirmation. Cancelling (confirmed only) is handled by cancel_order because
+# it restores stock; these staff transitions never change stock or slot bookings.
+#   confirmed -> ready -> collected
+#                ready -> no_show   (goods set aside for the customer are written off)
+TRANSITIONS = {"ready": ("confirmed",), "collected": ("ready",), "no_show": ("ready",)}
+
+
+def set_order_status(db: Session, user: User, order_id: int, new_status: str) -> Order:
+    """Staff fulfilment step. The order row is locked, so a concurrent cancellation or a second
+    status change is serialised and sees the committed status before deciding."""
+    if new_status not in TRANSITIONS:
+        raise BusinessError("invalid_status", f"Unknown order status {new_status!r}.")
+    try:
+        if user.role not in ("staff", "admin"):
+            raise BusinessError("forbidden", "Only staff can update order fulfilment.")
+        order = db.scalar(select(Order).where(Order.id == order_id).with_for_update().execution_options(populate_existing=True))
+        if order is None or order.tenant_id != user.tenant_id:
+            raise BusinessError("not_found", "Order not found.")
+        if order.status not in TRANSITIONS[new_status]:
+            raise BusinessError("invalid_transition", f"An order that is {order.status.replace('_', '-')} cannot be marked {new_status.replace('_', '-')}.")
+        order.status = new_status
         db.commit()
         return order
     except BusinessError:

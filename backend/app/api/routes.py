@@ -281,7 +281,20 @@ def patch_slot(slot_id: int, body: SlotPatch, user: User = Depends(require_staff
 
 @router.get("/orders")
 def orders(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return [b.order_view(db, o) for o in b.orders_for(db, user, all_in_tenant=True)]
+    names = {u.id: u.name for u in db.scalars(select(User).where(User.tenant_id == user.tenant_id))}
+    return [{**b.order_view(db, o), "customer": names.get(o.user_id)} for o in b.orders_for(db, user, all_in_tenant=True)]
+
+
+class OrderStatusIn(BaseModel):
+    status: str = Field(pattern="^(ready|collected|no_show)$")
+
+
+@router.post("/orders/{order_id}/status")
+def order_status(order_id: int, body: OrderStatusIn, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return b.order_view(db, b.set_order_status(db, user, order_id, body.status))
+    except b.BusinessError as e:
+        raise HTTPException(404 if e.code in ("not_found", "forbidden") else 409, e.message)
 
 
 @router.post("/orders/{order_id}/cancel")

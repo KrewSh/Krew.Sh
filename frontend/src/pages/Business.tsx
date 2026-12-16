@@ -20,7 +20,7 @@ export default function Business() {
       {tab === "Products" && <Products staff={isStaff(user)} />}
       {tab === "Ingredients" && <Ingredients />}
       {tab === "Pickup slots" && <Slots staff={isStaff(user)} />}
-      {tab === "Orders" && <Orders />}
+      {tab === "Orders" && <Orders staff={isStaff(user)} />}
       {tab === "Documents" && <Documents staff={isStaff(user)} />}
     </>
   );
@@ -93,26 +93,58 @@ function Slots({ staff }: { staff: boolean }) {
   );
 }
 
-function Orders() {
+const ACTIVE = ["confirmed", "ready"];
+// Staff fulfilment steps per status (see bakery.TRANSITIONS); cancelling is separate because it restores stock.
+const NEXT: Record<string, { status: string; label: string; confirm?: string }[]> = {
+  confirmed: [{ status: "ready", label: "Mark ready" }],
+  ready: [{ status: "collected", label: "Collected" }, { status: "no_show", label: "No-show", confirm: "Mark this order as a no-show? The set-aside goods are not returned to stock." }],
+};
+
+function Orders({ staff }: { staff: boolean }) {
   const r = useResource<any[]>("/orders");
   const a = useAction(r.reload);
+  const [filter, setFilter] = useState<"active" | "all">(staff ? "active" : "all");
   if (!r.data) return <Spinner />;
   if (!r.data.length) return <Card><Empty icon={<Package className="size-5" />} title="No orders yet">Orders placed through the agent appear here.</Empty></Card>;
+  const all = r.data;
+  const active = all.filter((o) => ACTIVE.includes(o.status));
+  const rows = filter === "active" ? active : all;
+  const setStatus = (id: number, status: string) => a.run(() => api(`/orders/${id}/status`, { method: "POST", json: { status } }));
+  const cancel = (id: number) => confirm(`Cancel order #${id}? Its items go back into stock.`) && a.run(() => api(`/orders/${id}/cancel`, { method: "POST" }));
   return (
     <Card>
+      {staff && (
+        <div className="flex items-center gap-1 border-b border-zinc-100 px-5 py-2 text-sm dark:border-zinc-800">
+          {(["active", "all"] as const).map((f) => (
+            <button key={f} onClick={() => setFilter(f)} className={cn("rounded-md px-2.5 py-1", filter === f ? "bg-zinc-100 font-medium dark:bg-zinc-800" : "text-zinc-500 hover:text-zinc-800")}>
+              {f === "active" ? `To prepare (${active.length})` : `All orders (${all.length})`}
+            </button>
+          ))}
+        </div>
+      )}
       <ErrorNote error={a.error} />
-      <Table head={["Order", "Items", "Pickup", "Total", "Status", ""]}>
-        {r.data.map((o) => (
-          <tr key={o.id}>
-            <Td className="font-medium">#{o.id}<div className="text-xs font-normal text-zinc-500">{when(o.created_at)}</div></Td>
-            <Td className="text-xs">{o.items.map((i: any) => `${i.quantity} × ${i.name}`).join(", ")}</Td>
-            <Td className="text-xs">{when(o.slot?.starts_at)}</Td>
-            <Td className="num">{eur(o.total_cents)}</Td>
-            <Td><StatusBadge status={o.status === "confirmed" ? "succeeded" : "rejected"} /></Td>
-            <Td>{o.status === "confirmed" && <Button size="sm" variant="secondary" onClick={() => a.run(() => api(`/orders/${o.id}/cancel`, { method: "POST" }))}>Cancel</Button>}</Td>
-          </tr>
-        ))}
-      </Table>
+      {!rows.length ? <Empty icon={<Package className="size-5" />} title="Nothing to prepare">All active orders have been collected or cancelled.</Empty> : (
+        <Table head={["Order", ...(staff ? ["Customer"] : []), "Items", "Pickup", "Total", "Status", ""]}>
+          {rows.map((o) => (
+            <tr key={o.id}>
+              <Td className="font-medium">#{o.id}<div className="text-xs font-normal text-zinc-500">{when(o.created_at)}</div></Td>
+              {staff && <Td className="text-xs">{o.customer}</Td>}
+              <Td className="text-xs">{o.items.map((i: any) => `${i.quantity} × ${i.name}`).join(", ")}</Td>
+              <Td className="text-xs">{when(o.slot?.starts_at)}</Td>
+              <Td className="num">{eur(o.total_cents)}</Td>
+              <Td><StatusBadge status={o.status} /></Td>
+              <Td>
+                <div className="flex justify-end gap-1">
+                  {staff && (NEXT[o.status] ?? []).map((n) => (
+                    <Button key={n.status} size="sm" variant={n.status === "no_show" ? "secondary" : "primary"} onClick={() => (!n.confirm || confirm(n.confirm)) && setStatus(o.id, n.status)}>{n.label}</Button>
+                  ))}
+                  {o.status === "confirmed" && <Button size="sm" variant="secondary" onClick={() => cancel(o.id)}>Cancel</Button>}
+                </div>
+              </Td>
+            </tr>
+          ))}
+        </Table>
+      )}
     </Card>
   );
 }

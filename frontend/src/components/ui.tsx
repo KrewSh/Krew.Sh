@@ -56,6 +56,8 @@ export function Badge({ tone = "gray", children, className }: { tone?: keyof typ
 export const STATUS_TONE: Record<string, keyof typeof tones> = {
   succeeded: "green", answered: "green", refused: "amber", clarification: "blue", awaiting_confirmation: "blue",
   failed: "red", rejected: "red", running: "gray", ok: "green", fail: "red", info: "gray",
+  // order lifecycle
+  confirmed: "blue", ready: "amber", collected: "green", no_show: "red", cancelled: "gray",
 };
 
 export function StatusBadge({ status }: { status: string }) {
