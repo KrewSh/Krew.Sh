@@ -134,3 +134,15 @@ def test_budgets_written_in_rupees_are_read_in_paise(db, users, budget_text, pai
 def test_over_budget_refusal_is_worded_in_rupees(db, users):
     r = go(db, users["alice"], "Three sourdough loaves and ten croissants for Friday after 5 PM, within ₹500.")
     assert r["status"] == "refused" and "₹1,440" in r["reply"] and "₹500" in r["reply"] and "€" not in r["reply"]
+
+
+def test_runs_per_day_uses_the_viewers_calendar_day():
+    """A run at 19:30 UTC on 16 Dec is on 17 Dec for a UTC+8 viewer; the dashboard chart must agree with its header."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from app.api.routes import _by_day
+    runs = [SimpleNamespace(created_at=datetime(2026, 12, 16, 19, 30, tzinfo=timezone.utc), status="succeeded"),
+            SimpleNamespace(created_at=datetime(2026, 12, 16, 10, 0, tzinfo=timezone.utc), status="failed")]
+    assert _by_day(runs) == [{"day": "2026-12-16", "succeeded": 1, "other": 1}]
+    assert _by_day(runs, 480) == [{"day": "2026-12-16", "succeeded": 0, "other": 1}, {"day": "2026-12-17", "succeeded": 1, "other": 0}]
+    assert _by_day(runs, -660) == [{"day": "2026-12-15", "succeeded": 0, "other": 1}, {"day": "2026-12-16", "succeeded": 1, "other": 0}]

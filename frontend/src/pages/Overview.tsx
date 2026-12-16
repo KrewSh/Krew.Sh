@@ -14,10 +14,12 @@ type Ingredient = { id: number; name: string; stock: number; unit: string; reord
 type Batch = { id: number; product: string; product_id: number; quantity: number; status: string; can_complete: boolean; requirements: { name: string; enough: boolean }[] };
 type Product = { id: number; sku: string; name: string; category: string; price_cents: number; allergens: string[]; description: string; on_hand: number; active: boolean };
 
+// Runs per day are grouped by the viewer's own calendar day, like the date in the header.
+const UTC_OFFSET_MINUTES = -new Date().getTimezoneOffset();
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 const items = (o: Order) => o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
-const More = ({ to, children }: { to: string; children: React.ReactNode }) => <Link to={to} className="text-xs font-medium text-brand-700 underline-offset-4 hover:underline">{children}</Link>;
+const More = ({ to, children }: { to: string; children: React.ReactNode }) => <Link to={to} className="-mx-1 -my-1.5 inline-flex px-1 py-1.5 text-xs font-medium text-brand-700 underline-offset-4 hover:underline">{children}</Link>;
 
 export default function Overview() {
   const user = useUser();
@@ -60,7 +62,7 @@ function StaffDashboard() {
   const orders = useResource<Order[]>("/orders");
   const ingredients = useResource<Ingredient[]>("/ingredients");
   const production = useResource<Batch[]>("/production");
-  const stats = useResource<Stats>("/stats");
+  const stats = useResource<Stats>(`/stats?tz_offset_minutes=${UTC_OFFSET_MINUTES}`);
   const runs = useResource<any[]>("/runs");
   if (orders.loading && !orders.data) return <Spinner />;
 
@@ -162,12 +164,12 @@ function StaffDashboard() {
         <div className="grid gap-5 lg:grid-cols-[1fr_1.3fr]">
           <Card>
             <CardHeader title="Runs per day" description="Succeeded vs. everything else" />
-            <div className="h-52 p-4">
+            <div className="h-52 p-4 text-zinc-500">
               {d && d.by_day.length ? (
                 <ResponsiveContainer>
                   <BarChart data={d.by_day}>
-                    <XAxis dataKey="day" fontSize={11} tickLine={false} axisLine={false} stroke="#7d6a55" />
-                    <YAxis allowDecimals={false} fontSize={11} tickLine={false} axisLine={false} width={28} stroke="#7d6a55" />
+                    <XAxis dataKey="day" fontSize={11} tickLine={false} axisLine={false} stroke="currentColor" />
+                    <YAxis allowDecimals={false} fontSize={11} tickLine={false} axisLine={false} width={28} stroke="currentColor" />
                     <Tooltip cursor={{ fill: "rgba(122,75,42,.06)" }} contentStyle={{ borderRadius: 6, border: "1px solid #e6d9c3", background: "#fdfaf4" }} />
                     <Bar dataKey="succeeded" name="succeeded" stackId="a" fill="#2f4a36" />
                     <Bar dataKey="other" name="other" stackId="a" fill="#c8954a" radius={[3, 3, 0, 0]} />
@@ -182,7 +184,7 @@ function StaffDashboard() {
               <Table head={["Request", "Status", "When"]}>
                 {runs.data.slice(0, 5).map((r) => (
                   <tr key={r.id} className="hover:bg-zinc-100/60 dark:hover:bg-zinc-800/50">
-                    <Td><Link to={`/runs/${r.id}`} className="line-clamp-1 hover:underline">{r.request}</Link></Td>
+                    <Td><Link to={`/runs/${r.id}`} className="-my-1 line-clamp-1 py-1 hover:underline">{r.request}</Link></Td>
                     <Td><StatusBadge status={r.status} /></Td>
                     <Td className="whitespace-nowrap text-xs text-zinc-500">{when(r.created_at)}</Td>
                   </tr>

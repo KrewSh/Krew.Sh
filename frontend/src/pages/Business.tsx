@@ -139,6 +139,17 @@ function Production() {
     const ok = await ask({ title: `Cancel batch #${x.id}?`, body: <>The production task for {x.quantity} × {x.product} is cancelled. No ingredients have been used yet.</>, confirmLabel: "Cancel batch", tone: "danger" });
     if (ok) a.run(() => api(`/production/${x.id}/cancel`, { method: "POST" }), `Batch #${x.id} cancelled.`);
   };
+  // Shared by the table (wide screens) and the cards (phones), so both run exactly the same actions.
+  const actions = (x: any) => x.status === "planned" && (
+    <>
+      <Button size="sm" disabled={!x.can_complete} title={x.can_complete ? undefined : "Not enough ingredients"} onClick={() => complete(x)}>Complete</Button>
+      <Button size="sm" variant="secondary" onClick={() => cancel(x)}>Cancel</Button>
+    </>
+  );
+  const needs = (x: any) => x.status !== "planned" ? <span className="text-zinc-500">—</span> : x.requirements.map((q: any) => (
+    <div key={q.ingredient_id} className={cn(!q.enough && "font-medium text-red-600")}>{q.needed} {q.unit} {q.name} <span className="text-zinc-500">(have {q.in_stock})</span></div>
+  ));
+  const status = (x: any) => <StatusBadge status={x.status === "planned" && !x.can_complete ? "short_of_ingredients" : x.status} />;
   return (
     <div className="space-y-6">
       <Card>
@@ -157,30 +168,33 @@ function Production() {
       <Card>
         <CardHeader title="Production tasks" description="Planned batches first" />
         <Feedback a={a} error={r.error} />
-        {!r.data ? <Spinner /> : !r.data.length ? <Empty title="No production tasks">Plan a task above.</Empty> : (
-          <Table head={["Task", "Product", "Ingredients needed", "Status", ""]}>
+        {!r.data ? <Spinner /> : !r.data.length ? <Empty title="No production tasks">Plan a task above.</Empty> : (<>
+          <ul className="divide-y divide-zinc-200 md:hidden dark:divide-zinc-800">
             {r.data.map((x) => (
-              <tr key={x.id} className="hover:bg-zinc-100/50">
-                <Td className="font-medium">#{x.id}<div className="text-xs font-normal text-zinc-500">{when(x.completed_at ?? x.created_at)}</div></Td>
-                <Td className="whitespace-nowrap"><span className="font-medium num">{x.quantity} ×</span> {x.product}</Td>
-                <Td className="text-xs">
-                  {x.status !== "planned" ? <span className="text-zinc-500">—</span> : x.requirements.map((q: any) => (
-                    <div key={q.ingredient_id} className={cn(!q.enough && "font-medium text-red-600")}>{q.needed} {q.unit} {q.name} <span className="text-zinc-500">(have {q.in_stock})</span></div>
-                  ))}
-                </Td>
-                <Td><StatusBadge status={x.status === "planned" && !x.can_complete ? "short_of_ingredients" : x.status} /></Td>
-                <Td>
-                  {x.status === "planned" && (
-                    <div className="flex justify-end gap-1.5">
-                      <Button size="sm" disabled={!x.can_complete} title={x.can_complete ? undefined : "Not enough ingredients"} onClick={() => complete(x)}>Complete</Button>
-                      <Button size="sm" variant="secondary" onClick={() => cancel(x)}>Cancel</Button>
-                    </div>
-                  )}
-                </Td>
-              </tr>
+              <li key={x.id} data-card={`task-${x.id}`} className="space-y-2 px-5 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div><span className="font-medium num">{x.quantity} ×</span> {x.product}<div className="text-xs text-zinc-500">#{x.id} · {when(x.completed_at ?? x.created_at)}</div></div>
+                  {status(x)}
+                </div>
+                {x.status === "planned" && <div className="text-xs">{needs(x)}</div>}
+                {x.status === "planned" && <div className="flex flex-wrap gap-2 pt-1">{actions(x)}</div>}
+              </li>
             ))}
-          </Table>
-        )}
+          </ul>
+          <div className="hidden md:block">
+            <Table head={["Task", "Product", "Ingredients needed", "Status", ""]}>
+              {r.data.map((x) => (
+                <tr key={x.id} className="hover:bg-zinc-100/50">
+                  <Td className="font-medium">#{x.id}<div className="whitespace-nowrap text-xs font-normal text-zinc-500">{when(x.completed_at ?? x.created_at)}</div></Td>
+                  <Td className="whitespace-nowrap"><span className="font-medium num">{x.quantity} ×</span> {x.product}</Td>
+                  <Td className="text-xs">{needs(x)}</Td>
+                  <Td>{status(x)}</Td>
+                  <Td><div className="flex justify-end gap-1.5">{actions(x)}</div></Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </>)}
       </Card>
     </div>
   );
@@ -234,6 +248,17 @@ function Orders({ staff }: { staff: boolean }) {
     const ok = await ask({ title: `Cancel order #${o.id}?`, body: <>{o.items.map((i: any) => `${i.quantity} × ${i.name}`).join(", ")} go back into stock and the pickup slot is freed.</>, confirmLabel: "Cancel order", tone: "danger" });
     if (ok) a.run(() => api(`/orders/${o.id}/cancel`, { method: "POST" }), `Order #${o.id} cancelled. Its items are back in stock.`);
   };
+  // Shared by the table (wide screens) and the cards (phones), so both run exactly the same actions.
+  const actions = (o: any) => (
+    <>
+      {staff && (NEXT[o.status] ?? []).map((n) => (
+        <Button key={n.status} size="sm" variant={n.status === "no_show" ? "secondary" : "primary"} onClick={() => step(o, n)}>{n.label}</Button>
+      ))}
+      {o.status === "confirmed" && <Button size="sm" variant="secondary" onClick={() => cancel(o)}>Cancel</Button>}
+    </>
+  );
+  const hasActions = (o: any) => (staff && !!NEXT[o.status]) || o.status === "confirmed";
+  const items = (o: any) => o.items.map((i: any) => `${i.quantity} × ${i.name}`).join(", ");
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 pb-3 pt-4 dark:border-zinc-800">
@@ -249,28 +274,36 @@ function Orders({ staff }: { staff: boolean }) {
         )}
       </div>
       <Feedback a={a} />
-      {!rows.length ? <Empty title="Nothing to prepare">All active orders have been collected or cancelled.</Empty> : (
-        <Table head={["Order", ...(staff ? ["Customer"] : []), "Items", "Pickup", "Total", "Status", ""]}>
+      {!rows.length ? <Empty title="Nothing to prepare">All active orders have been collected or cancelled.</Empty> : (<>
+        <ul className="divide-y divide-zinc-200 md:hidden dark:divide-zinc-800">
           {rows.map((o) => (
-            <tr key={o.id} className="hover:bg-zinc-100/50">
-              <Td className="font-medium">#{o.id}<div className="whitespace-nowrap text-xs font-normal text-zinc-500">{when(o.created_at)}</div></Td>
-              {staff && <Td className="whitespace-nowrap text-sm">{o.customer}</Td>}
-              <Td className="text-xs">{o.items.map((i: any) => `${i.quantity} × ${i.name}`).join(", ")}</Td>
-              <Td className="whitespace-nowrap text-xs">{slotWhen(o.slot?.starts_at)}</Td>
-              <Td className="num font-medium">{inr(o.total_cents)}</Td>
-              <Td><StatusBadge status={o.status} /></Td>
-              <Td>
-                <div className="flex justify-end gap-1.5">
-                  {staff && (NEXT[o.status] ?? []).map((n) => (
-                    <Button key={n.status} size="sm" variant={n.status === "no_show" ? "secondary" : "primary"} onClick={() => step(o, n)}>{n.label}</Button>
-                  ))}
-                  {o.status === "confirmed" && <Button size="sm" variant="secondary" onClick={() => cancel(o)}>Cancel</Button>}
-                </div>
-              </Td>
-            </tr>
+            <li key={o.id} data-card={`order-${o.id}`} className="space-y-2 px-5 py-4">
+              <div className="flex items-start justify-between gap-3">
+                <div><span className="font-medium">#{o.id}</span>{staff && <span> · {o.customer}</span>}<div className="text-xs text-zinc-500">Placed {when(o.created_at)}</div></div>
+                <StatusBadge status={o.status} />
+              </div>
+              <div className="text-sm">{items(o)}</div>
+              <div className="flex items-baseline justify-between gap-3 text-xs"><span className="text-zinc-500">Pickup {slotWhen(o.slot?.starts_at)}</span><span className="num text-sm font-medium">{inr(o.total_cents)}</span></div>
+              {hasActions(o) && <div className="flex flex-wrap gap-2 pt-1">{actions(o)}</div>}
+            </li>
           ))}
-        </Table>
-      )}
+        </ul>
+        <div className="hidden md:block">
+          <Table head={["Order", ...(staff ? ["Customer"] : []), "Items", "Pickup", "Total", "Status", ""]}>
+            {rows.map((o) => (
+              <tr key={o.id} className="hover:bg-zinc-100/50">
+                <Td className="font-medium">#{o.id}<div className="whitespace-nowrap text-xs font-normal text-zinc-500">{when(o.created_at)}</div></Td>
+                {staff && <Td className="whitespace-nowrap text-sm">{o.customer}</Td>}
+                <Td className="text-xs">{items(o)}</Td>
+                <Td className="whitespace-nowrap text-xs">{slotWhen(o.slot?.starts_at)}</Td>
+                <Td className="num font-medium">{inr(o.total_cents)}</Td>
+                <Td><StatusBadge status={o.status} /></Td>
+                <Td><div className="flex justify-end gap-1.5">{actions(o)}</div></Td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      </>)}
     </Card>
   );
 }

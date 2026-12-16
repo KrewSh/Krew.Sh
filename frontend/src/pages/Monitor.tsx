@@ -20,7 +20,7 @@ function RunList() {
           <Table head={["Run", "Request", "Status", "Provider", "Config", "Latency", "When"]}>
             {runs.data.map((r) => (
               <tr key={r.id} className="hover:bg-zinc-100/60 dark:hover:bg-zinc-800/50">
-                <Td><Link to={`/runs/${r.id}`} className="font-medium text-brand-700 hover:underline">#{r.id}</Link></Td>
+                <Td><Link to={`/runs/${r.id}`} className="-mx-2 -my-1.5 inline-flex px-2 py-1.5 font-medium text-brand-700 hover:underline">#{r.id}</Link></Td>
                 <Td className="max-w-md"><div className="line-clamp-1">{r.request}</div>{r.failure_category && <div className="text-xs text-red-600">{r.failure_category.replace(/_/g, " ")}</div>}</Td>
                 <Td><StatusBadge status={r.status} /></Td>
                 <Td className="text-xs text-zinc-500">{r.provider} · {r.condition}</Td>
@@ -53,7 +53,7 @@ function RunDetail({ id }: { id: string }) {
   const d = r.data;
   return (
     <>
-      <Link to="/runs" className="mb-3 inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900"><ChevronLeft className="size-3.5" />All runs</Link>
+      <Link to="/runs" className="-mx-1 -mt-1.5 mb-1.5 inline-flex items-center gap-1 px-1 py-1.5 text-xs text-zinc-500 hover:text-zinc-900"><ChevronLeft className="size-3.5" />All runs</Link>
       <PageHeader eyebrow="Execution trace" title={`Run #${d.id}`} description={d.request} action={<StatusBadge status={d.status} />} />
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Card className="min-w-0">
@@ -90,7 +90,7 @@ function RunDetail({ id }: { id: string }) {
                 <li key={c.seq} className="px-5 py-3 text-xs">
                   <div className="flex items-center justify-between"><span className="font-mono font-medium">{c.tool}</span><Badge tone={c.decision === "allow" ? "green" : c.decision === "confirm" ? "blue" : "red"}>{c.decision}</Badge></div>
                   {c.reason && <div className="mt-1 text-zinc-500">{c.reason}</div>}
-                  <code className="mt-1 block truncate text-zinc-400">{JSON.stringify(c.args)}</code>
+                  <code className="mt-1 block truncate text-zinc-500">{JSON.stringify(c.args)}</code>
                 </li>
               ))}
             </ul>

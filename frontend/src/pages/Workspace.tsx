@@ -131,7 +131,7 @@ export default function Workspace() {
             ))}
           </ol>
         </Card>
-        {lastRun && <Link to={`/runs/${lastRun}`} className="block text-center text-xs font-medium text-brand-700 underline-offset-4 hover:underline">Open the execution trace for this conversation</Link>}
+        {lastRun && <Link to={`/runs/${lastRun}`} className="-my-1.5 block py-1.5 text-center text-xs font-medium text-brand-700 underline-offset-4 hover:underline">Open the execution trace for this conversation</Link>}
       </aside>
     </div>
     </SkuCtx.Provider>
@@ -202,7 +202,7 @@ function Result({ result, runId }: { result: any; runId?: number }) {
     <div className={`border-t px-5 py-3 text-sm ${ok ? "border-brand-200 bg-brand-50 dark:border-brand-800 dark:bg-brand-900/30" : "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40"}`}>
       <div className={`font-display text-base font-medium ${ok ? "text-brand-800 dark:text-brand-200" : "text-red-700 dark:text-red-200"}`}>{ok ? `Order #${result.order.id} placed and independently verified` : result.reason ?? "Verification failed"}</div>
       {result.verification && <div className="mt-2 flex flex-wrap gap-1">{result.verification.checks.map((c: any) => <Badge key={c.check} tone={c.passed ? "green" : "red"}>{c.passed ? "✓" : "✗"} {c.check.replace(/_/g, " ")}</Badge>)}</div>}
-      {runId && <Link to={`/runs/${runId}`} className="mt-2 inline-block text-xs text-brand-700 underline-offset-4 hover:underline">View the full trace</Link>}
+      {runId && <Link to={`/runs/${runId}`} className="-mx-1 mb-[-6px] mt-0.5 inline-block px-1 py-1.5 text-xs text-brand-700 underline-offset-4 hover:underline">View the full trace</Link>}
     </div>
   );
 }

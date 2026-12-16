@@ -77,7 +77,7 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-const field = "rounded-md border border-zinc-300 bg-ivory text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
+const field = "rounded-md border border-zinc-300 bg-ivory text-sm text-zinc-900 outline-none transition placeholder:text-zinc-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn("h-10 w-full px-3", field, className)} {...p} />;

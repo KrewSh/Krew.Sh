@@ -36,7 +36,7 @@ export default function Memory() {
                   <EditRow m={m} onSave={(c) => call(() => api(`/memories/${m.id}`, { method: "PUT", json: { ...body({ content: c, importance: m.importance, expires_at: "" }, m), expires_at: m.expires_at } })).then(() => setEditing(null))} onCancel={() => setEditing(null)} />
                 ) : (
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2"><span className={`text-sm ${m.status !== "active" ? "text-zinc-400 line-through" : ""}`}>{m.content}</span><Badge tone={m.status === "active" ? "green" : m.status === "expired" ? "amber" : "gray"}>{m.status}</Badge></div>
+                    <div className="flex items-center gap-2"><span className={`text-sm ${m.status !== "active" ? "text-zinc-500 line-through" : ""}`}>{m.content}</span><Badge tone={m.status === "active" ? "green" : m.status === "expired" ? "amber" : "gray"}>{m.status}</Badge></div>
                     <div className="mt-1 text-xs text-zinc-500">#{m.id} · source {m.source} · scope {m.scope} · importance {m.importance} · created {when(m.created_at)} · validated {when(m.last_validated_at)}{m.expires_at ? ` · expires ${when(m.expires_at)}` : ""}</div>
                     {Object.keys(m.data).length > 0 && <code className="mt-1 block text-xs text-zinc-500">{JSON.stringify(m.data)}</code>}
                   </div>

@@ -80,7 +80,7 @@ export default function App() {
             <nav className="flex flex-col gap-6">
               {menu.map((g) => (
                 <div key={g.group}>
-                  <div className="label-caps mb-1.5 px-3 text-[10px] text-zinc-400">{g.group}</div>
+                  <div className="label-caps mb-1.5 px-3 text-[10px] text-zinc-500">{g.group}</div>
                   <div className="flex flex-col">
                     {g.items.map(({ to, label, icon: Icon, end }) => (
                       <NavLink key={to} to={to} end={end} className={({ isActive }) => cn("flex items-center gap-3 border-l-2 px-3 py-1.5 text-sm transition-colors",

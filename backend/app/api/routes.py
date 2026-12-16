@@ -1,5 +1,5 @@
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -442,7 +442,8 @@ def run_detail(run_id: int, user: User = Depends(current_user), db: Session = De
 
 
 @router.get("/stats")
-def stats(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def stats(tz_offset_minutes: int = Query(0, ge=-840, le=840), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """tz_offset_minutes: the viewer's UTC offset, so runs are grouped by the same calendar day the dashboard shows."""
     rs = list(db.scalars(_visible_runs(db, user)))
     done = [r for r in rs if r.status not in ("running", "awaiting_confirmation")]
     ok = [r for r in done if r.status in ("succeeded", "answered", "clarification", "refused")]
@@ -450,13 +451,14 @@ def stats(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return {"total_runs": len(rs), "successful_runs": len(ok), "failed_runs": len(done) - len(ok), "policy_rejections": rejections or 0,
             "success_rate": (len(ok) / len(done)) if done else None, "avg_latency_ms": (sum(r.latency_ms for r in done) / len(done)) if done else None,
             "est_cost_usd": sum(r.est_cost_usd for r in rs), "orders": db.scalar(select(func.count()).select_from(Order).where(Order.tenant_id == user.tenant_id, Order.status == "confirmed")),
-            "by_day": _by_day(rs)}
+            "by_day": _by_day(rs, tz_offset_minutes)}
 
 
-def _by_day(rs):
+def _by_day(rs, tz_offset_minutes: int = 0):
+    tz = timezone(timedelta(minutes=tz_offset_minutes))
     days: dict[str, dict] = {}
     for r in rs:
-        d = r.created_at.strftime("%Y-%m-%d")
+        d = r.created_at.astimezone(tz).strftime("%Y-%m-%d")
         x = days.setdefault(d, {"day": d, "succeeded": 0, "other": 0})
         x["succeeded" if r.status == "succeeded" else "other"] += 1
     return sorted(days.values(), key=lambda x: x["day"])[-14:]

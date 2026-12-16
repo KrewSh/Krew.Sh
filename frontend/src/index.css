@@ -16,7 +16,7 @@
   --color-zinc-200: #e6d9c3;
   --color-zinc-300: #d3c1a3;
   --color-zinc-400: #a8957a;
-  --color-zinc-500: #7d6a55;
+  --color-zinc-500: #6f5d4a; /* secondary text: at least 4.5:1 on every light surface (WCAG AA) */
   --color-zinc-600: #5e4d3c;
   --color-zinc-700: #45382b;
   --color-zinc-800: #30261d;
@@ -107,7 +107,8 @@ body { @apply bg-paper text-cocoa dark:bg-zinc-950 dark:text-zinc-100; }
 
 /* Dark mode: lift green links and secondary text tuned for the paper background. */
 .dark .text-brand-700 { color: var(--color-brand-300); }
-.dark .text-zinc-600 { color: var(--color-zinc-400); }
+.dark .text-zinc-600, .dark .text-zinc-500 { color: var(--color-zinc-400); }
+.dark .text-red-500, .dark .text-red-600 { color: var(--color-red-300); }
 .dark .text-crust-500, .dark .text-crust-600 { color: var(--color-crust-200); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
