@@ -18,6 +18,7 @@ For the final-year submission the work was delivered as a shorter track (A2–A5
 | M6 reporting | Deferred | Not started |
 | A4 design and currency | **Done** | Artisan bakery theme (light and dark), Order Desk naming, INR prices stored in paise |
 | A5 verification | **Done** | Full click-through in the running app with Gemini; bakery-clock pickup times; mobile layout fixes; viva script (`DEMO.md`) |
+| A5 UI polish (commit `8df7bfa`) | **Done** | On phones, Orders and Production are shown as cards with their action buttons visible; secondary text meets WCAG AA contrast in light and dark themes; small links get larger tap areas. The dashboard counts runs per day in the viewer's time zone (`GET /stats?tz_offset_minutes=…`), with a test in `test_core.py`. No database or migration changes |
 
 Other deferred items found during A5:
 - a real bakery timezone setting (slots are UTC, shown as the bakery clock);
