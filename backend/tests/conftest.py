@@ -4,6 +4,10 @@ import pytest
 TEST_URL = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://fovea:fovea@localhost:5433/fovea_test")
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["LLM_PROVIDER"] = "deterministic"
+# Environment variables override backend/.env. Blank the keys so no test can ever reach a real
+# model API or spend quota, even when a developer's .env contains a live key.
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["ANTHROPIC_API_KEY"] = ""
 # Evaluation trials (app.eval.runner) reset and reseed their database on every trial.
 # Point them at the test database so the test suite never touches fovea_eval or fovea.
 # This must be set before app.eval.runner is imported (it reads the variable at import).

@@ -6,7 +6,10 @@ Providers only *propose*; nothing here can execute a tool."""
 
 import json
 import re
+import threading
+import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import httpx
@@ -28,9 +31,61 @@ class ProviderError(Exception):
     pass
 
 
+class RequestCap:
+    """Server-side cap on outgoing model API calls: at most `per_minute` in any rolling 60 seconds
+    and `per_day` per UTC calendar day. The check and the reservation happen under one lock, so
+    concurrent requests cannot both take the last slot. A reserved slot is never handed back, even if
+    the call then fails (conservative: a failed call may still count against the provider's quota).
+    State is in memory, so it covers one API process and resets when the server restarts."""
+
+    def __init__(self, per_minute: int, per_day: int, clock=time.time):
+        self.per_minute, self.per_day, self.clock = per_minute, per_day, clock
+        self._lock = threading.Lock()
+        self._recent: deque[float] = deque()
+        self._day, self._day_count = "", 0
+
+    def acquire(self) -> None:
+        with self._lock:
+            now = self.clock()
+            today_key = time.strftime("%Y-%m-%d", time.gmtime(now))
+            if today_key != self._day:
+                self._day, self._day_count = today_key, 0
+            while self._recent and now - self._recent[0] >= 60:
+                self._recent.popleft()
+            if self._day_count >= self.per_day:
+                raise ProviderError(f"The daily AI request limit ({self.per_day}) has been reached. It resets at midnight UTC.")
+            if len(self._recent) >= self.per_minute:
+                wait = int(60 - (now - self._recent[0])) + 1
+                raise ProviderError(f"Too many AI requests in the last minute. Please wait about {wait} seconds and try again.")
+            self._recent.append(now)
+            self._day_count += 1
+
+    def usage(self) -> dict:
+        with self._lock:
+            now = self.clock()
+            today_key = time.strftime("%Y-%m-%d", time.gmtime(now))
+            return {"last_minute": sum(1 for t in self._recent if now - t < 60), "per_minute": self.per_minute,
+                    "today": self._day_count if today_key == self._day else 0, "per_day": self.per_day}
+
+
+_gemini_cap: RequestCap | None = None
+_gemini_cap_lock = threading.Lock()
+
+
+def gemini_cap() -> RequestCap:
+    """One shared cap per process, created on first use from settings."""
+    global _gemini_cap
+    with _gemini_cap_lock:
+        if _gemini_cap is None:
+            s = settings()
+            _gemini_cap = RequestCap(s.gemini_max_requests_per_minute, s.gemini_max_requests_per_day)
+        return _gemini_cap
+
+
 class Provider:
     name = "base"
     label = ""
+    max_steps: int | None = None  # model calls allowed per chat message; None = the agent's default
 
     def step(self, system: str, messages: list[dict], tools: list[dict]) -> Step:  # pragma: no cover
         raise NotImplementedError
@@ -44,7 +99,7 @@ class AnthropicProvider(Provider):
     def __init__(self):
         import anthropic
         self.anthropic = anthropic
-        self.client = anthropic.Anthropic(api_key=settings().anthropic_api_key, max_retries=2, timeout=60)
+        self.client = anthropic.Anthropic(api_key=settings().anthropic_api_key, max_retries=0, timeout=60)  # no hidden retries
         self.model = settings().anthropic_model
         self.label = f"Claude ({self.model})"
 
@@ -65,7 +120,7 @@ class AnthropicProvider(Provider):
 
     def step(self, system, messages, tools):
         try:
-            r = self.client.messages.create(model=self.model, max_tokens=4096, system=system, messages=self._convert(messages),
+            r = self.client.messages.create(model=self.model, max_tokens=settings().llm_max_output_tokens, system=system, messages=self._convert(messages),
                                             tools=[{"name": t["name"], "description": t["description"], "input_schema": t["input_schema"]} for t in tools])
         except self.anthropic.RateLimitError as e:
             raise ProviderError("The model is rate-limited. Try again shortly.") from e
@@ -89,6 +144,7 @@ class GeminiProvider(Provider):
     def __init__(self):
         self.key, self.model = settings().gemini_api_key, settings().gemini_model
         self.label = f"Gemini ({self.model})"
+        self.max_steps = settings().llm_max_steps_per_message
 
     def step(self, system, messages, tools):
         contents: list[dict] = []
@@ -106,23 +162,23 @@ class GeminiProvider(Provider):
         body = {
             "systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
             "tools": [{"functionDeclarations": [{"name": t["name"], "description": t["description"], "parametersJsonSchema": t["input_schema"]} for t in tools]}],
-            "generationConfig": {"temperature": 0, **({"thinkingConfig": {"thinkingBudget": 0}} if self.model.startswith("gemini-2.5") else {})},
+            "generationConfig": {"temperature": 0, "maxOutputTokens": settings().llm_max_output_tokens,
+                                 **({"thinkingConfig": {"thinkingBudget": 0}} if self.model.startswith("gemini-2.5") else {})},
         }
-        # Free-tier quotas are per model: on 429/503 fall back to lighter models.
-        r = None
-        for model in dict.fromkeys([self.model, "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]):
-            if not model.startswith("gemini-2.5"):
-                body["generationConfig"].pop("thinkingConfig", None)
-            try:
-                r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", json=body, headers={"x-goog-api-key": self.key}, timeout=60)
-            except httpx.HTTPError as e:
-                raise ProviderError("Could not reach the model API.") from e
-            if r.status_code not in (404, 429, 503):
-                break
-        if r.status_code in (429, 503):
-            raise ProviderError("The free Gemini tier is busy. Wait 30 seconds and try again.")
+        # Exactly one API call per step: no retries and no fallback to other models, so a failure
+        # never spends extra quota. The cap is checked before the call is made.
+        gemini_cap().acquire()
+        try:
+            # The key goes in a header (never in the URL), so it does not appear in URLs or logs.
+            r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", json=body, headers={"x-goog-api-key": self.key}, timeout=60)
+        except httpx.HTTPError as e:
+            raise ProviderError("Could not reach the Gemini API. Check the connection and try again.") from e
+        if r.status_code == 429:
+            raise ProviderError("Gemini's free-tier rate limit was reached. Please wait about a minute and try again.")
+        if r.status_code == 503:
+            raise ProviderError("Gemini is temporarily overloaded. Please wait a moment and try again.")
         if r.status_code != 200:
-            raise ProviderError(f"Model API error ({r.status_code}).")
+            raise ProviderError(f"Gemini API error ({r.status_code}).")
         data = r.json()
         parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
         text = "".join(p.get("text", "") for p in parts if "text" in p)

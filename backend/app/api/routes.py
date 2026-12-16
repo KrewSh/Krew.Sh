@@ -9,7 +9,7 @@ from app.core.agent import config_for, run_agent
 from app.core.rag import ingest
 from app.db import get_db
 from app.eval.runner import metrics, run_batch
-from app.llm.providers import ProviderError, get_provider
+from app.llm.providers import ProviderError, gemini_cap, get_provider
 from app.models import (Agent, AgentConfig, AuditEvent, Document, EvaluationResult, ExecutionRun, Ingredient, Inventory, Memory, Order,
                         PickupSlot, Product, Reflection, ToolCall, User)
 from app.security import current_user, issue_token, require_staff, verify_password
@@ -422,4 +422,5 @@ def get_settings(user: User = Depends(current_user)):
     except ProviderError as e:
         active = f"unavailable: {e}"
     return {"llm_provider": s.llm_provider, "active_provider": active, "anthropic_configured": bool(s.anthropic_api_key), "anthropic_model": s.anthropic_model,
-            "gemini_configured": bool(s.gemini_api_key), "gemini_model": s.gemini_model, "confirmation_ttl_seconds": s.confirmation_ttl_seconds, "user": _user_view(user)}
+            "gemini_configured": bool(s.gemini_api_key), "gemini_model": s.gemini_model, "gemini_usage": gemini_cap().usage(),
+            "confirmation_ttl_seconds": s.confirmation_ttl_seconds, "user": _user_view(user)}

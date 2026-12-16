@@ -56,7 +56,7 @@ def run_agent(db: Session, user: User, agent: Agent, message: str, provider: Pro
     result: dict = {"run_id": run.id}
 
     try:
-        for _ in range(MAX_STEPS):
+        for _ in range(min(MAX_STEPS, provider.max_steps or MAX_STEPS)):  # real LLMs: fewer steps, less quota
             step = provider.step(system, messages, tools)
             run.input_tokens += step.input_tokens
             run.output_tokens += step.output_tokens

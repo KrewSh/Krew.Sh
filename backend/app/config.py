@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-opus-5-5"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    # Free-tier quota protection. Each Gemini API call counts (one chat message may need several).
+    # Enforced in-process with a lock; run a single API process (the start scripts do).
+    gemini_max_requests_per_minute: int = 8
+    gemini_max_requests_per_day: int = 150
+    llm_max_output_tokens: int = 1024
+    llm_max_steps_per_message: int = 8  # model calls per chat message (a normal order needs 1-5)
     confirmation_ttl_seconds: int = 600
     cors_origins: str = "http://localhost:5173,http://localhost:4173"
 
