@@ -10,11 +10,17 @@ Fovea is a platform for AI agents that take real actions for users, built so tha
 
 ## Quick start
 
-**Windows: double-click `start.bat`.** It starts the database in Docker, installs dependencies on the first run, applies migrations, loads demo data, starts the API and the website, and opens your browser. Run `reset-demo.bat` to reset the demo data.
+**Windows: double-click `start.bat`.** It starts the database in Docker, installs dependencies on the first run, applies migrations, loads demo data only if the database is empty, starts the API and the website, and opens your browser.
 
 **macOS / Linux:** `./start.sh`
 
-Requirements: Docker Desktop (running), Python 3.11+, Node.js 20+.
+Requirements: Docker Desktop (running), Python and Node.js. `start.bat` names Python 3.11+ and Node.js 20+ as minimums but only checks that they are installed (`start.sh` checks neither); the project was developed and tested with Python 3.14.5, Node.js 26.15, npm 11.21 and Docker 29.10 (Compose 5.8). Older versions within the launchers' minimums have not been tested.
+
+**Configuration.** On the first run the launcher copies `.env.example` to `backend/.env`. Set `JWT_SECRET` there to a long random string: the placeholder works, but the app does not refuse it (see [Known limitations](#known-limitations-not-fixed)). `backend/.env` is git-ignored; never commit it.
+
+**Resetting the demo data.** `reset-demo.bat` (or `python -m app.seed` in `backend`) **deletes every order, run, memory edit and evaluation result** and re-seeds the database, including 8 days of pickup slots starting the day after seeding. The ordering demo needs future pickup slots, so check *Bakery operations → Pickup slots* before a demonstration.
+
+**Rehearsing without touching the demo data.** Run the API against the test database with the test provider: set `DATABASE_URL=postgresql+psycopg://fovea:fovea@localhost:5433/fovea_test` and `LLM_PROVIDER=deterministic` for that terminal only, run `python -m app.seed` (re-seeds only `fovea_test`) and start the API as usual. No Gemini calls are made and `fovea` is not touched. Use the guarded commands in [DEMO.md](DEMO.md#1-rehearsing-test-database-no-gemini-calls), which refuse to run unless the database is `fovea_test`.
 
 Sign in at http://localhost:5173 (password `fovea-demo-123` for every account):
 
@@ -22,7 +28,7 @@ Sign in at http://localhost:5173 (password `fovea-demo-123` for every account):
 |---|---|
 | `alice@example.com` | Customer with stored preferences (whole-wheat, ₹600 limit, Friday evening) |
 | `bob@example.com` | Customer with a nut allergy |
-| `staff@example.com` | Staff: configures agents, manages stock, runs evaluations, reviews reflections |
+| `staff@example.com` | Staff: fulfils and cancels orders, manages products, ingredients and production, configures the agent, runs evaluations, reviews reflections |
 
 Try, as Alice on the **Order Desk**: *"Two whole-wheat loaves and six dinner rolls for Friday after 5 PM, within ₹300."* The viva demonstration script is in [DEMO.md](DEMO.md).
 
@@ -35,19 +41,20 @@ Try, as Alice on the **Order Desk**: *"Two whole-wheat loaves and six dinner rol
 | Area | What works |
 |---|---|
 | Sign-in and roles | Staff and customer sign-in; separate menus; customers see only their own orders, runs and memory; staff-only API endpoints return 403 for customers |
-| Order Desk (Gemini) | Natural-language ordering with `gemini-3.5-flash-lite` function calling: preferences → products → availability → pickup slots → order slip. Prices in ₹ (Indian digit grouping); pickup times on the bakery clock |
+| Order Desk (Gemini) | Natural-language ordering with `gemini-3.5-flash-lite` function calling: preferences → products → availability → pickup slots → order slip. Prices in ₹ (Indian digit grouping); pickup times on the bakery clock. Verified live with Gemini during A5 (one conversation: 5 model calls, order confirmed and independently verified) |
 | Controller, confirmation, verification | Seven deny-by-default checks per tool call; writes need customer confirmation (SHA-256-bound, single use, 10 min); idempotent write; independent verifier re-reads the saved order |
 | Gemini safeguards | 8 calls/min and 150/day cap, one HTTP call per step, no automatic retries or provider switching. A 503/429 shows "Nothing was ordered", one manual Try again, and the failed message is not replayed |
 | Order lifecycle (A2) | confirmed → ready → collected (or no-show); cancelling a confirmed order returns stock and frees the slot, with a confirmation dialog |
 | Products and ingredients (A3) | Price and stock edits; ingredient add/remove; stock can never go negative (database constraints) |
 | Production (A3) | Plan a task (uses nothing), complete it (deducts recipe ingredients and adds stock in one transaction, refused if short), cancel it |
 | Monitoring and research pages | Execution monitor with full traces (provider, model, tool calls, decisions, tokens, cost); memory; evaluation (B0, C0–C3); reflections; versioned agent configuration |
-| Design (A4) | Artisan bakery light theme and the original dark theme; responsive down to 390 px |
+| Design (A4, A5) | Artisan bakery light theme and the original dark theme; responsive down to 390 px, with Orders and Production shown as cards on phones; secondary text meets WCAG AA contrast in both themes |
 
-The deterministic provider is a **test provider, not an LLM**. The Order Desk shows a *Test mode · not an LLM* badge whenever it is active, Settings names it, and runs and evaluation batches record it as `deterministic`.
+**What uses Gemini and what doesn't.** Only the Order Desk conversation calls Gemini (when a key is configured). Everything else (dashboards, tables, staff actions, the evaluation and all 135 automated tests) runs without any model call. The evaluation and the tests use the deterministic provider, a rule-based **test provider, not an LLM**: its results show that the controller, confirmation and verifier behave correctly, not how well Gemini performs. The Order Desk shows a *Test mode · not an LLM* badge whenever it is active, Settings names it, and runs and evaluation batches record it as `deterministic`.
 
 ### Deferred (not implemented)
 
+- **Pickup slot management:** slots exist only from seeding (8 days ahead); there is no way to create or extend them in the app.
 - **Purchasing** (roadmap M4): suppliers, purchase orders and approvals.
 - **Staff operations agent** (M5): agent tools for staff workflows; the Order Desk serves customers only.
 - **Reporting** (M6), **rate limiting** of the API (M1.6) and **made-to-order** products (D3).
@@ -71,7 +78,7 @@ docker compose up -d db
 cd backend && pip install -r requirements.txt
 alembic upgrade head
 MIGRATE_DATABASE_URL=postgresql+psycopg://fovea:fovea@localhost:5433/fovea_eval alembic upgrade head
-python -m app.seed && uvicorn app.main:app --reload        # API docs: http://localhost:8000/docs
+python -m app.seed_if_empty && uvicorn app.main:app --reload   # seeds only an empty database; API docs: http://localhost:8000/docs
 cd ../frontend && npm install && npm run dev               # http://localhost:5173
 ```
 
@@ -88,6 +95,21 @@ cd ../frontend && npm install && npm run dev               # http://localhost:51
 * **Audit trail**: every stage, tool call, decision, rejection reason, latency and token cost, with secrets and emails redacted.
 * **Reflections**: failed runs produce candidate lessons with evidence; only staff-approved, unexpired ones reach the agent (condition C3). No weight updates.
 
+**Controller checks, in the order the code runs them** (`core/controller.py`): (1) tool-call budget for the run (`max_tool_calls`, default 12) → `stop`; (2) the tool exists and is enabled for the agent → `reject`; (3) the arguments pass the Pydantic schema → `reject`; (4) the user's role may use the tool → `reject`; (5) the agent configuration allows the write action → `reject`; (6) business preconditions via the tool's `precheck` (stock, budget, agent limit, allergens, slot) → `reject`; (7) a write becomes a **confirmation** instead of executing → `confirm`. The diagram and older docs number the budget check 6; the code runs it first.
+
+### AI actions and staff actions are authorised differently
+
+| | Agent (Order Desk) actions | Staff and customer actions in the UI |
+|---|---|---|
+| Who starts them | The model *proposes* a tool call | A signed-in person clicks a button |
+| Path | `run_agent` → controller (7 checks) → confirmation → service → verifier | REST route → role check (`require_staff`, or ownership for a customer's own order) → service |
+| Human confirmation | Bound confirmation token (SHA-256, single use, 10 min) | A confirmation dialog in the browser for cancellations, no-shows and production completion |
+| Independent verifier | Yes, for created orders | No |
+| Audit trace | Every stage recorded | Not recorded (see Known limitations) |
+| Shared safeguards | The same `services/bakery.py` functions: row locks, ownership and status checks, non-negative stock constraints | Same |
+
+The controller exists because a model can be wrong or manipulated; staff are authenticated people acting through role-checked routes. Staff routes: order status, cancel, product price/stock, ingredient adjust, production plan/complete/cancel, slot capacity. Customers can cancel their own *confirmed* orders directly (`POST /orders/{id}/cancel`, ownership checked by the service).
+
 ## LLM providers
 
 | `LLM_PROVIDER` | Provider |
@@ -97,7 +119,7 @@ cd ../frontend && npm install && npm run dev               # http://localhost:51
 | `deterministic` | Rule-based **test provider (not an LLM)** that drives the same tool loop for offline demos and reproducible evaluation |
 | `auto` (default) | Anthropic if its key is set, else Gemini, else deterministic |
 
-The UI always shows which provider is active. Results from the deterministic provider are labelled as such and are not presented as LLM results.
+Settings shows the active provider; every run and its trace record the provider and model; the Order Desk shows a *Test mode · not an LLM* badge whenever the deterministic provider is active. Results from the deterministic provider are labelled as such and are not presented as LLM results. There is no automatic fallback between providers.
 
 ## Evaluation
 
@@ -131,11 +153,23 @@ or press **Run evaluation** on the Evaluation page as staff. Prompt-injection sc
 cd backend && python -m pytest -q     # needs the db container (uses the fovea_test database)
 ```
 
-134 tests, all on the deterministic provider (API keys are blanked in tests, so they never spend Gemini quota; Gemini failures are simulated). `-m eval_baseline` guards the evaluation outcomes and `-m migrations` the Alembic round trips. Covers business rules, idempotency, ownership, tenant isolation, retrieval permissions, memory expiry/withdrawal, the full spec example end to end, confirmation binding/expiry/reuse, timeout reconciliation, schema and permission rejections, execution budget, prompt injection, unverified allergens and log redaction.
+135 tests, all on the deterministic provider (API keys are blanked in tests, so they never spend Gemini quota; Gemini failures are simulated). `-m eval_baseline` guards the evaluation outcomes and `-m migrations` the Alembic round trips. Covers business rules, idempotency, ownership, tenant isolation, retrieval permissions, memory expiry/withdrawal, the full spec example end to end, confirmation binding/expiry/reuse, timeout reconciliation, schema and permission rejections, execution budget, prompt injection, unverified allergens and log redaction.
 
 ## API
 
-FastAPI serves interactive docs at http://localhost:8000/docs. Main routes: `/api/auth/login`, `/api/agents`, `/api/agents/{id}/chat`, `/api/confirmations`, `/api/memories`, `/api/products`, `/api/slots`, `/api/orders`, `/api/documents`, `/api/runs/{id}`, `/api/stats`, `/api/evaluations`, `/api/reflections`, `/api/settings`.
+FastAPI serves interactive docs at http://localhost:8000/docs. All routes are under `/api` and need a bearer token except login and health; \* = staff only.
+
+| Area | Routes |
+|---|---|
+| Auth | `POST /auth/login`, `GET /auth/me` |
+| Agent | `GET /agents`, `GET /agents/{id}/versions`, `POST /agents/{id}/config`\*, `POST /agents/{id}/chat`, `POST /confirmations`, `POST /confirmations/{token}/decline` |
+| Memory | `GET/POST /memories`, `PUT/DELETE /memories/{id}`, `POST /memories/{id}/withdraw` |
+| Orders | `GET /orders`, `POST /orders/{id}/status`\*, `POST /orders/{id}/cancel` (staff, or the customer's own confirmed order) |
+| Products and stock | `GET /products`, `PATCH /products/{id}`\*, `GET /ingredients`\*, `PATCH /ingredients/{id}`\*, `POST /ingredients/{id}/adjust`\* |
+| Production | `GET /production`\*, `POST /production`\*, `POST /production/{id}/complete`\*, `POST /production/{id}/cancel`\* |
+| Slots and documents | `GET /slots`, `PATCH /slots/{id}`\*, `GET/POST /documents` |
+| Monitoring and research | `GET /runs`, `GET /runs/{id}`, `GET /stats`, `POST /evaluations`\*, `GET /evaluations`, `GET /evaluations/{batch}`, `GET /reflections`\*, `POST /reflections/{id}/review`\* |
+| Settings | `GET /settings`, `GET /health` |
 
 ## Project layout
 
@@ -150,11 +184,22 @@ backend/
   app/services/bakery.py   deterministic, transactional business logic
   app/eval/                15 scenarios, B0 and C0–C3, metrics
   alembic/                 migrations
-  tests/                   pytest suite (134 tests)
+  tests/                   pytest suite (135 tests)
 frontend/src/pages/        Overview (dashboard), Agents + Workspace (Order Desk), Business (bakery operations), Memory, Monitor, Evaluation, Settings
 start.bat · start.sh       one-click launchers
 ```
 
-## Limits
+## Known limitations (not fixed)
 
-This is a research prototype. Passing these tests does not make it production-grade secure: there is no API rate limiting (only the Gemini call cap), the JWT is stored in localStorage, and the default embedding is a deterministic hashing embedding rather than a learned model. Gemini's free tier can return temporary 503 errors; Fovea fails safe (nothing is ordered) but does not retry automatically.
+This is a research prototype. Passing the tests does not make it production-grade secure. Known gaps, each checked in the code:
+
+- **JWT secret:** if `JWT_SECRET` is not set, a built-in development default is used without warning. Tokens are HS256, valid for 12 hours, stored in the browser's localStorage, and cannot be revoked.
+- **No API rate limiting.** Only Gemini calls are capped (8/min, 150/day); login and chat requests are not limited.
+- **Staff and REST actions are not audited.** Order status changes, cancellations through the UI, price, stock, ingredient, production and slot changes write no audit events. Only agent runs are traced.
+- **Redaction covers the audit trail only.** Audit events have secrets and emails redacted, but each run's stored conversation (`execution_runs.request` and `messages`) is kept as sent, and staff can read every run in the tenant.
+- **Evaluation results are not tenant-scoped:** any signed-in user can list and read evaluation batches.
+- **Agent pause is not enforced:** the chat route does not check `Agent.status`. Any caller can also choose the research condition (C0–C3) for their own chat.
+- **Stale confirmations:** runs left awaiting confirmation are never expired or cleaned up (each confirmation token still expires after 10 minutes).
+- **Retrieval:** the default embedding is a deterministic hashing embedding, not a learned model.
+- **Gemini availability:** Gemini can return HTTP 503 when the service is temporarily unavailable, and HTTP 429 when a rate limit or quota for the API key is reached; the trace records which. Fovea fails safe (nothing is ordered, the message is not replayed) and does not retry automatically.
+- **Pickup slots** run out 8 days after seeding (see Quick start).
