@@ -137,25 +137,37 @@ def create_order(db: Session, user: User, lines: list[Line], slot_id: int, idemp
 
 
 def cancel_order(db: Session, user: User, order_id: int) -> Order:
-    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
-    if order is None or order.tenant_id != user.tenant_id:
-        raise BusinessError("not_found", "Order not found.")
-    if order.user_id != user.id and user.role not in ("staff", "admin"):
-        raise BusinessError("forbidden", "You can only cancel your own orders.")
-    if order.status == "cancelled":
-        raise BusinessError("already_cancelled", "Order is already cancelled.")
-    slot = db.get(PickupSlot, order.slot_id)
-    if slot and slot.starts_at <= datetime.now(timezone.utc):
-        raise BusinessError("too_late", "Orders cannot be cancelled after pickup has started.")
-    for it in order.items:
-        inv = db.get(Inventory, it.product_id)
-        if inv:
-            inv.on_hand += it.quantity
-    if slot:
-        slot.booked = max(0, slot.booked - 1)
-    order.status = "cancelled"
-    db.commit()
-    return order
+    """Cancels an order in one transaction, restoring its stock and freeing its slot at most once.
+
+    Rows are locked in the same global order as create_order (the order row, then its pickup
+    slot, then inventory rows by product id), so concurrent creates and cancels serialise
+    instead of deadlocking. Every locked row is re-read from the database (populate_existing),
+    so a stale copy already in this session is never used, and changes are applied to the
+    committed values held under the lock. A BusinessError rolls back and releases the locks."""
+    locked = {"populate_existing": True}
+    try:
+        order = db.scalar(select(Order).where(Order.id == order_id).with_for_update().execution_options(**locked))
+        if order is None or order.tenant_id != user.tenant_id:
+            raise BusinessError("not_found", "Order not found.")
+        if order.user_id != user.id and user.role not in ("staff", "admin"):
+            raise BusinessError("forbidden", "You can only cancel your own orders.")
+        if order.status == "cancelled":
+            raise BusinessError("already_cancelled", "Order is already cancelled.")
+        slot = db.scalar(select(PickupSlot).where(PickupSlot.id == order.slot_id).with_for_update().execution_options(**locked))
+        if slot and slot.starts_at <= datetime.now(timezone.utc):
+            raise BusinessError("too_late", "Orders cannot be cancelled after pickup has started.")
+        for it in sorted(order.items, key=lambda i: i.product_id):
+            inv = db.scalar(select(Inventory).where(Inventory.product_id == it.product_id).with_for_update().execution_options(**locked))
+            if inv:
+                inv.on_hand += it.quantity
+        if slot:
+            slot.booked = max(0, slot.booked - 1)
+        order.status = "cancelled"
+        db.commit()
+        return order
+    except BusinessError:
+        db.rollback()
+        raise
 
 
 def orders_for(db: Session, user: User, all_in_tenant: bool = False) -> list[Order]:
