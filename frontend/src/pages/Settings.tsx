@@ -12,7 +12,7 @@ export default function Settings() {
   );
   return (
     <>
-      <PageHeader title="Settings" description="Provider status and workspace preferences. Secrets are configured as server environment variables and are never sent to the browser." />
+      <PageHeader eyebrow="Workspace" title="Settings" description="Provider status and workspace preferences. Secrets are configured as server environment variables and are never sent to the browser." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Model provider" />

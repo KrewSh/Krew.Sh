@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from app.money import inr
 from app.models import Ingredient, Inventory, Order, OrderItem, PickupSlot, Product, ProductIngredient, ProductionBatch, User
 
 MAX_ITEMS_PER_ORDER = 50
@@ -109,7 +110,7 @@ def create_order(db: Session, user: User, lines: list[Line], slot_id: int, idemp
 
         q = quote(db, user.tenant_id, [Line(pid, qty) for pid, qty in sorted(merged.items())])
         if budget_cents is not None and q["total_cents"] > budget_cents:
-            raise BusinessError("over_budget", f"Total €{q['total_cents'] / 100:.2f} exceeds the budget of €{budget_cents / 100:.2f}.", {"total_cents": q["total_cents"]})
+            raise BusinessError("over_budget", f"Total {inr(q['total_cents'])} exceeds the budget of {inr(budget_cents)}.", {"total_cents": q["total_cents"]})
 
         for pid, qty in sorted(merged.items()):
             inv = db.scalar(select(Inventory).where(Inventory.product_id == pid).with_for_update())

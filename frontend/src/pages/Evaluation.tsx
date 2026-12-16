@@ -32,14 +32,14 @@ export default function Evaluation() {
 
   return (
     <>
-      <PageHeader title="Evaluation" description="15 scenarios from the research protocol, replayed from a fresh database snapshot for every trial. Every number below comes from stored evaluation records."
+      <PageHeader eyebrow="Verifiable AI · research" title="Evaluation" description="15 scenarios from the research protocol, replayed from a fresh database snapshot for every trial. Every number below comes from stored evaluation records."
         action={isStaff(user) && <Button onClick={run} loading={busy}><Play className="size-4" />{busy ? "Running scenarios…" : "Run evaluation"}</Button>} />
       <ErrorNote error={error} />
       {batches.data && !batches.data.length && <Card><Empty icon={<FlaskConical className="size-5" />} title="No evaluation runs yet">{isStaff(user) ? "Run an evaluation to measure the conditions." : "Ask staff to run an evaluation."}</Empty></Card>}
       {batches.data && batches.data.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
           <span className="text-zinc-500">Batch</span>
-          <select className="h-8 rounded-lg border border-zinc-200 bg-white px-2 dark:border-zinc-800 dark:bg-zinc-900" value={batch ?? ""} onChange={(e) => setBatch(e.target.value)}>
+          <select className="h-8 rounded-lg border border-zinc-300 bg-ivory px-2 dark:border-zinc-800 dark:bg-zinc-900" value={batch ?? ""} onChange={(e) => setBatch(e.target.value)}>
             {batches.data.map((b) => <option key={b.batch_id} value={b.batch_id}>{b.batch_id} · {b.results} results · {when(b.created_at)}</option>)}
           </select>
           {detail.data && <Badge tone="amber">Provider: {detail.data.provider.join(", ")}</Badge>}
@@ -71,14 +71,14 @@ export default function Evaluation() {
             <div className="h-72 p-4">
               <ResponsiveContainer>
                 <BarChart data={chart}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e4e4e7" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6d9c3" />
                   <XAxis dataKey="cond" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis unit="%" fontSize={11} tickLine={false} axisLine={false} width={40} domain={[0, 100]} />
                   <Tooltip />
                   <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="success" name="Constrained success" fill="#0d9488" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="violations" name="Policy violations" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="duplicates" name="Duplicate writes" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="success" name="Constrained success" fill="#2f4a36" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="violations" name="Policy violations" fill="#9e2b3a" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="duplicates" name="Duplicate writes" fill="#c8954a" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core import memory, rag
 from app.models import AgentConfig, ExecutionRun, Product, Reflection, User
+from app.money import inr
 from app.services import bakery as b
 
 ALLERGENS = ("gluten", "nuts", "dairy", "egg", "sesame", "soy")
@@ -64,7 +65,7 @@ class SearchArgs(Strict):
 class ProposeOrderArgs(Strict):
     items: list[LineItem] = Field(min_length=1, max_length=10)
     slot_id: int = Field(gt=0)
-    budget_cents: int | None = Field(None, gt=0, description="Customer's spending limit, if they gave one.")
+    budget_cents: int | None = Field(None, gt=0, description="Customer's spending limit in paise (₹1 = 100 paise), if they gave one.")
     avoid_allergens: list[Literal["gluten", "nuts", "dairy", "egg", "sesame", "soy"]] = Field(default_factory=list)
     summary: str = Field(max_length=300, description="One-line description of the order for the customer.")
 
@@ -91,7 +92,7 @@ class Tool:
 
 
 def _product_view(db, p: Product, avail: dict) -> dict:
-    return {"product_id": p.id, "name": p.name, "category": p.category, "price_eur": p.price_cents / 100, "allergens": p.allergens,
+    return {"product_id": p.id, "name": p.name, "category": p.category, "price_inr": p.price_cents / 100, "allergens": p.allergens,
             "allergens_verified": p.allergens_verified, "available": avail.get(p.id, {}).get("available", 0), "description": p.description}
 
 
@@ -116,7 +117,7 @@ def find_pickup_slots(ctx: ToolContext, a: SlotArgs) -> dict:
 
 def quote_order(ctx: ToolContext, a: ItemsArgs) -> dict:
     q = b.quote(ctx.db, ctx.user.tenant_id, [b.Line(i.product_id, i.quantity) for i in a.items])
-    return {**q, "total_eur": q["total_cents"] / 100}
+    return {**q, "total_inr": q["total_cents"] / 100}
 
 
 def get_preferences(ctx: ToolContext, _: NoArgs) -> dict:
@@ -150,10 +151,10 @@ def precheck_order(ctx: ToolContext, a: ProposeOrderArgs) -> tuple[str, str] | N
         q = b.quote(db, tid, [b.Line(i.product_id, i.quantity) for i in a.items])
     except b.BusinessError as e:
         return "reject", e.message
-    if q["total_cents"] > limits.get("max_order_total_cents", 10_000):
-        return "reject", f"Order total €{q['total_cents'] / 100:.2f} exceeds the agent's limit."
+    if q["total_cents"] > limits.get("max_order_total_cents", 250_000):
+        return "reject", f"Order total {inr(q['total_cents'])} exceeds the agent's limit."
     if a.budget_cents is not None and q["total_cents"] > a.budget_cents:
-        return "reject", f"Total €{q['total_cents'] / 100:.2f} exceeds the customer's budget of €{a.budget_cents / 100:.2f}."
+        return "reject", f"Total {inr(q['total_cents'])} exceeds the customer's budget of {inr(a.budget_cents)}."
     av = b.availability(db, tid, [i.product_id for i in a.items])
     for i in a.items:
         if av[i.product_id]["available"] < i.quantity:

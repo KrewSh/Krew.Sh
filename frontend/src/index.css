@@ -1,18 +1,115 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Sunrise Bakery: artisan bakery theme.
+   The neutral (zinc), green (brand/emerald), red and amber scales are remapped once here, so every page
+   shares the palette without per-page colour changes:
+   zinc -> paper and cocoa, brand/emerald -> forest green, red -> cranberry, amber -> honey,
+   plus "crust" for bakery brown. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-brand-50: #f0fdfa;
-  --color-brand-100: #ccfbf1;
-  --color-brand-500: #14b8a6;
-  --color-brand-600: #0d9488;
-  --color-brand-700: #0f766e;
+
+  --color-zinc-50: #fbf7ef;
+  --color-zinc-100: #f3ebdd;
+  --color-zinc-200: #e6d9c3;
+  --color-zinc-300: #d3c1a3;
+  --color-zinc-400: #a8957a;
+  --color-zinc-500: #7d6a55;
+  --color-zinc-600: #5e4d3c;
+  --color-zinc-700: #45382b;
+  --color-zinc-800: #30261d;
+  --color-zinc-900: #2a1f17;
+  --color-zinc-950: #1a130e;
+
+  --color-brand-50: #eef2ec;
+  --color-brand-100: #d8e2d5;
+  --color-brand-200: #b3c6af;
+  --color-brand-300: #86a282;
+  --color-brand-400: #5e7f5b;
+  --color-brand-500: #456645;
+  --color-brand-600: #36533a;
+  --color-brand-700: #2f4a36;
+  --color-brand-800: #24392a;
+  --color-brand-900: #1a2a1f;
+
+  --color-emerald-50: #eef2ec;
+  --color-emerald-100: #d8e2d5;
+  --color-emerald-200: #b3c6af;
+  --color-emerald-400: #86a282;
+  --color-emerald-500: #456645;
+  --color-emerald-600: #36533a;
+  --color-emerald-700: #2f4a36;
+  --color-emerald-900: #1a2a1f;
+  --color-emerald-950: #111c14;
+
+  --color-red-50: #fbf0f0;
+  --color-red-100: #f4dadc;
+  --color-red-200: #e8b5ba;
+  --color-red-300: #d68a92;
+  --color-red-400: #bf5e69;
+  --color-red-500: #a63a48;
+  --color-red-600: #9e2b3a;
+  --color-red-700: #7e2230;
+  --color-red-900: #4a1420;
+  --color-red-950: #2c0c13;
+
+  --color-amber-50: #fbf4e6;
+  --color-amber-100: #f4e4c1;
+  --color-amber-200: #e8cb8e;
+  --color-amber-300: #d9af62;
+  --color-amber-400: #c8954a;
+  --color-amber-500: #b07c35;
+  --color-amber-600: #8f6229;
+  --color-amber-700: #714c21;
+  --color-amber-800: #563a1a;
+
+  --color-crust-50: #f7efe5;
+  --color-crust-100: #efe2d3;
+  --color-crust-200: #dcc3a6;
+  --color-crust-400: #a0714a;
+  --color-crust-500: #7a4b2a;
+  --color-crust-600: #633c21;
+  --color-crust-700: #4c2e19;
+
+  /* Light-theme surfaces only (dark mode keeps its own zinc surfaces): warm ivory page, oat sidebar,
+     cream cards with a crumb-coloured border, beige table heads, ivory inputs and cocoa body text. */
+  --color-paper: #f4ead9;
+  --color-oat: #ede0c8;
+  --color-vanilla: #fbf4e6;
+  --color-beige: #efe2ca;
+  --color-ivory: #fffaf0;
+  --color-crumb: #e2cfaf;
+  --color-cocoa: #3b2a1f;
 }
 
 html { -webkit-font-smoothing: antialiased; }
-body { @apply bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100; }
-.num { font-variant-numeric: tabular-nums; }
+body { @apply bg-paper text-cocoa dark:bg-zinc-950 dark:text-zinc-100; }
+
+/* Editorial serif for headings and figures. */
+.font-display { font-family: var(--font-serif); font-optical-sizing: auto; letter-spacing: -0.005em; }
+.num { font-variant-numeric: tabular-nums lining-nums; }
+
+/* Small-caps style label used for eyebrows, table headings and section labels. */
+.label-caps { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+
+/* Paper cards: a fine warm border and a soft, natural shadow (warm brown, never grey). */
+.paper { box-shadow: 0 1px 0 rgba(255, 252, 245, .7) inset, 0 1px 2px rgba(92, 62, 35, .07), 0 8px 20px -12px rgba(92, 62, 35, .22); }
+.dark .paper { box-shadow: none; }
+
+/* Thin cranberry, green and honey ribbon line, used once per page header. */
+.ribbon { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--color-red-600) 0 33%, transparent 33% 35%, var(--color-brand-700) 35% 67%, transparent 67% 69%, var(--color-amber-400) 69% 100%); }
+
+/* Perforated top edge of the Order Desk's order slip. */
+.perforated { background-image: radial-gradient(circle at 6px 0, var(--color-paper) 4px, transparent 4.5px); background-size: 12px 8px; background-repeat: repeat-x; }
+.dark .perforated { background-image: radial-gradient(circle at 6px 0, var(--color-zinc-950) 4px, transparent 4.5px); }
+
+/* Dark mode: lift green links and secondary text tuned for the paper background. */
+.dark .text-brand-700 { color: var(--color-brand-300); }
+.dark .text-zinc-600 { color: var(--color-zinc-400); }
+.dark .text-crust-500, .dark .text-crust-600 { color: var(--color-crust-200); }
+
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .25s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .rise { animation: none; } }

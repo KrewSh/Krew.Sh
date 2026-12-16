@@ -13,13 +13,13 @@ function RunList() {
   const runs = useResource<any[]>("/runs");
   return (
     <>
-      <PageHeader title="Execution monitor" description="Every agent run with its outcome, provider, configuration version and latency." />
+      <PageHeader eyebrow="Verifiable AI · research" title="Execution monitor" description="Every agent run with its outcome, provider, configuration version and latency." />
       <Card>
         <ErrorNote error={runs.error} />
         {!runs.data ? <Spinner /> : !runs.data.length ? <Empty icon={<Activity className="size-5" />} title="No runs yet" /> : (
           <Table head={["Run", "Request", "Status", "Provider", "Config", "Latency", "When"]}>
             {runs.data.map((r) => (
-              <tr key={r.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+              <tr key={r.id} className="hover:bg-zinc-100/60 dark:hover:bg-zinc-800/50">
                 <Td><Link to={`/runs/${r.id}`} className="font-medium text-brand-700 hover:underline">#{r.id}</Link></Td>
                 <Td className="max-w-md"><div className="line-clamp-1">{r.request}</div>{r.failure_category && <div className="text-xs text-red-600">{r.failure_category.replace(/_/g, " ")}</div>}</Td>
                 <Td><StatusBadge status={r.status} /></Td>
@@ -54,7 +54,7 @@ function RunDetail({ id }: { id: string }) {
   return (
     <>
       <Link to="/runs" className="mb-3 inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900"><ChevronLeft className="size-3.5" />All runs</Link>
-      <PageHeader title={`Run #${d.id}`} description={d.request} action={<StatusBadge status={d.status} />} />
+      <PageHeader eyebrow="Execution trace" title={`Run #${d.id}`} description={d.request} action={<StatusBadge status={d.status} />} />
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Card className="min-w-0">
           <CardHeader title="Execution timeline" description="Each stage shows the data it actually saw. Rejections show the exact reason." />

@@ -85,7 +85,7 @@ def new_version(agent_id: int, body: ConfigIn, user: User = Depends(require_staf
     unknown = set(body.enabled_tools) - set(TOOLS)
     if unknown or not set(body.allowed_actions) <= {"create_order", "cancel_order"}:
         raise HTTPException(422, f"Unknown tools or actions: {sorted(unknown)}")
-    for k, lo, hi in (("max_tool_calls", 1, 40), ("max_order_total_cents", 100, 100_000), ("max_items", 1, 50)):
+    for k, lo, hi in (("max_tool_calls", 1, 40), ("max_order_total_cents", 100, 10_000_000), ("max_items", 1, 50)):
         if not isinstance(body.limits.get(k), int) or not lo <= body.limits[k] <= hi:
             raise HTTPException(422, f"limits.{k} must be an integer between {lo} and {hi}")
     prev = config_for(db, a)
@@ -221,7 +221,7 @@ def products(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 class ProductPatch(BaseModel):
-    price_cents: int | None = Field(None, gt=0, le=100_000)
+    price_cents: int | None = Field(None, gt=0, le=1_000_000)  # paise: at most ₹10,000
     on_hand: int | None = Field(None, ge=0, le=10_000)
     allergens_verified: bool | None = None
     active: bool | None = None

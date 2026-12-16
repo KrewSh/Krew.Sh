@@ -16,7 +16,7 @@ export default function Memory() {
 
   return (
     <>
-      <PageHeader title="Memory" description="What the agent remembers about you. Only you can see these. Your current request always overrides them, and permissions override both." />
+      <PageHeader eyebrow="Verifiable AI · research" title="Memory" description="What the agent remembers about you. Only you can see these. Your current request always overrides them, and permissions override both." />
       <ErrorNote error={error ?? mems.error} />
       <Card className="mb-6 p-4">
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); call(() => api("/memories", { method: "POST", json: body(draft) })).then(() => setDraft({ content: "", importance: 3, expires_at: "" })); }}>

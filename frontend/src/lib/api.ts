@@ -19,6 +19,10 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
   return data as T;
 }
 
-export const eur = (cents: number | null | undefined) => (cents == null ? "—" : `€${(cents / 100).toFixed(2)}`);
+// Money is stored in paise (₹1 = 100 paise) and shown in rupees with Indian digit grouping: ₹1,440 or ₹1,50,000.
+// Whole rupees are shown without decimals; amounts with paise show two decimals (₹70.50).
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const rupeesAndPaise = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2 });
+export const inr = (paise: number | null | undefined) => (paise == null ? "—" : (paise % 100 ? rupeesAndPaise : rupees).format(paise / 100));
 export const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 export const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");

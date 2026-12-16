@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, History, MessageSquare, Settings2 } from "lucide-react";
-import { api, eur, when } from "../lib/api";
+import { History, Settings2 } from "lucide-react";
+import { api, inr, when } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { isStaff, useUser } from "../App";
+import { Monogram } from "../components/art";
 import { Badge, Button, Card, CardHeader, ErrorNote, Input, PageHeader, Spinner, Textarea } from "../components/ui";
 
 const TOOLS = ["list_products", "check_availability", "find_pickup_slots", "quote_order", "get_preferences", "search_documents", "order_history", "propose_order", "cancel_order"];
@@ -15,24 +16,24 @@ export default function Agents() {
   if (agents.loading && !agents.data) return <Spinner />;
   return (
     <>
-      <PageHeader title="Agent catalogue" description="Agents available in this workspace. Configuration changes create a new version; past runs keep the version they used." />
+      <PageHeader eyebrow="Sunrise Bakery" title="Order Desk" description="The assistants that take orders at the Order Desk. Configuration changes create a new version; past runs keep the version they used." />
       <ErrorNote error={agents.error} />
       <div className="grid gap-4">
         {agents.data?.map((a) => (
           <Card key={a.id} className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex gap-4">
-                <div className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-700/20"><Bot className="size-5" /></div>
+                <Monogram className="size-14 text-lg" />
                 <div>
-                  <div className="flex items-center gap-2"><h2 className="font-semibold">{a.name}</h2><Badge tone="green">{a.status}</Badge><Badge>v{a.version}</Badge></div>
+                  <div className="flex items-center gap-2"><h2 className="font-display text-xl font-medium">{a.name}</h2><Badge tone="green">{a.status}</Badge><Badge>v{a.version}</Badge></div>
                   <p className="mt-1 max-w-2xl text-sm text-zinc-500">{a.description}</p>
                   <div className="mt-3 flex flex-wrap gap-1.5">{a.config.enabled_tools.map((t: string) => <Badge key={t} className="font-mono">{t}</Badge>)}</div>
-                  <p className="mt-3 text-xs text-zinc-500">Allowed actions: {a.config.allowed_actions.join(", ") || "none"} · max {a.config.limits.max_tool_calls} tool calls · max {eur(a.config.limits.max_order_total_cents)} per order · {a.runs} runs</p>
+                  <p className="mt-3 text-xs text-zinc-500">Allowed actions: {a.config.allowed_actions.join(", ") || "none"} · max {a.config.limits.max_tool_calls} tool calls · max {inr(a.config.limits.max_order_total_cents)} per order · {a.runs} runs</p>
                 </div>
               </div>
               <div className="flex gap-2">
                 {isStaff(user) && <Button variant="secondary" onClick={() => setEditing(a)}><Settings2 className="size-4" />Configure</Button>}
-                <Link to={`/agents/${a.id}`}><Button><MessageSquare className="size-4" />Open</Button></Link>
+                <Link to={`/agents/${a.id}`}><Button>Open the Order Desk</Button></Link>
               </div>
             </div>
           </Card>
@@ -75,8 +76,9 @@ function ConfigEditor({ agent, onClose }: { agent: any; onClose: () => void }) {
             <div className="flex gap-2">{["create_order", "cancel_order"].map((t) => <button key={t} onClick={() => toggle(actions, setActions, t)} className={`rounded-md border px-2 py-1 font-mono text-xs ${actions.includes(t) ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-700/20" : "border-zinc-200 text-zinc-500 dark:border-zinc-800"}`}>{t}</button>)}</div>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            {[["max_tool_calls", "Max tool calls"], ["max_order_total_cents", "Max order (cents)"], ["max_items", "Max items"]].map(([k, l]) => (
-              <label key={k} className="text-xs font-medium">{l}<Input type="number" className="mt-1" value={limits[k]} onChange={(e) => setLimits({ ...limits, [k]: Number(e.target.value) })} /></label>
+            {[["max_tool_calls", "Max tool calls", 1], ["max_order_total_cents", "Max order (₹)", 100], ["max_items", "Max items", 1]].map(([k, l, scale]) => (
+              // The order limit is stored in paise; staff edit it in rupees (scale 100).
+              <label key={k} className="text-xs font-medium">{l}<Input type="number" className="mt-1" value={limits[k] / Number(scale)} onChange={(e) => setLimits({ ...limits, [k]: Math.round(Number(e.target.value) * Number(scale)) })} /></label>
             ))}
           </div>
           <ErrorNote error={error} />

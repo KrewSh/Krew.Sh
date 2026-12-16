@@ -4,7 +4,8 @@ import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 import App from "./App";
 
-if (localStorage.getItem("fovea.theme") === "dark" || (!localStorage.getItem("fovea.theme") && matchMedia("(prefers-color-scheme: dark)").matches)) {
+// The cream bakery theme is the default; dark mode is only used when chosen with the sidebar toggle.
+if (localStorage.getItem("fovea.theme") === "dark") {
   document.documentElement.classList.add("dark");
 }
 

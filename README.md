@@ -20,11 +20,11 @@ Sign in at http://localhost:5173 (password `fovea-demo-123` for every account):
 
 | Account | Role |
 |---|---|
-| `alice@example.com` | Customer with stored preferences (whole-wheat, €20 limit, Friday evening) |
+| `alice@example.com` | Customer with stored preferences (whole-wheat, ₹600 limit, Friday evening) |
 | `bob@example.com` | Customer with a nut allergy |
 | `staff@example.com` | Staff: configures agents, manages stock, runs evaluations, reviews reflections |
 
-Try: *"I want two nut-free loaves and six rolls for Friday after 5 PM, within €20."* A step-by-step demo script is in [DEMO.md](DEMO.md).
+Try: *"I want two nut-free loaves and six rolls for Friday after 5 PM, within ₹300."* A step-by-step demo script is in [DEMO.md](DEMO.md).
 
 **Use a real LLM:** put `GEMINI_API_KEY=...` (free at aistudio.google.com) or `ANTHROPIC_API_KEY=...` in `backend/.env`. Without a key, Fovea runs a clearly labelled deterministic test provider.
 

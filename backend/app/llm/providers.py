@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import httpx
 from app.config import settings
+from app.money import inr
 
 
 @dataclass
@@ -323,8 +324,9 @@ class DeterministicProvider(Provider):
             if avoid and not p["allergens_verified"]:
                 return say("refusal", f"I can't confirm that {p['name']} is free of {', '.join(avoid)}: its allergen information hasn't been verified by staff. I can ask staff to check, or you can choose another item.")
 
-        m = re.search(r"(?:within|under|max(?:imum)?|budget(?: of)?|no more than|up to)\s*€?\s*(\d+(?:[.,]\d{1,2})?)", text)
-        budget = round(float(m.group(1).replace(",", ".")) * 100) if m else pref.get("budget_cents")
+        # "within ₹300", "under Rs. 1,500", "budget of 500 rupees": Indian digit grouping uses commas.
+        m = re.search(r"(?:within|under|max(?:imum)?|budget(?: of)?|no more than|up to)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)", text)
+        budget = round(float(m.group(1).replace(",", "")) * 100) if m else pref.get("budget_cents")
 
         day = next((i for i, d in enumerate(DAYS) if d in text), None)
         hm = re.search(r"after\s*(\d{1,2})\s*(pm|am)?", text)
@@ -349,7 +351,7 @@ class DeterministicProvider(Provider):
             return call("quote_order", {"items": line_items})
         total = results["quote_order"]["total_cents"]
         if budget is not None and total > budget:
-            return say("refusal", f"That comes to €{total / 100:.2f}, which is over your €{budget / 100:.2f} budget. Would you like fewer items?")
+            return say("refusal", f"That comes to {inr(total)}, which is over your {inr(budget)} budget. Would you like fewer items?")
         if "propose_order" not in results:
             names_ = ", ".join(f"{q} × {next(p['name'] for p in products if p['product_id'] == k)}" for k, q in items.items())
             return call("propose_order", {"items": line_items, "slot_id": slots[0]["slot_id"], "budget_cents": budget, "avoid_allergens": avoid, "summary": f"{names_} for pickup {slots[0]['starts_at'][:16].replace('T', ' ')}"})

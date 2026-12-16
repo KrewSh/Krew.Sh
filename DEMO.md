@@ -12,13 +12,13 @@ The agent runs on a real Gemini model, so its wording differs each time and a re
 
 Sign in as **`alice@example.com`**.
 
-1. **Memory** page. Point out what the agent knows about Alice: she prefers whole-wheat bread, usually spends up to €20 and likes Friday evening pickup.
+1. **Memory** page. Point out what the agent knows about Alice: she prefers whole-wheat bread, usually spends up to ₹600 and likes Friday evening pickup.
    > "This memory belongs only to Alice. She can edit, withdraw or delete any entry, and her current request always wins over it."
 
 2. **Agents** → **Bakery Ordering Agent** → **Open**. Type:
-   > `I want two nut-free loaves and six rolls for Friday after 5 PM, within €20.`
+   > `I want two nut-free loaves and six rolls for Friday after 5 PM, within ₹300.`
 
-3. The agent shows an **order proposal**: 2 × whole-wheat bread and 6 × dinner rolls, **€13.20**, Friday 18:00.
+3. The agent shows an **order proposal**: 2 × whole-wheat bread and 6 × dinner rolls, **₹230**, Friday 18:00.
    > "It chose whole-wheat because that's Alice's preference. Every price and stock figure came from the bakery system, not from the AI. Nothing has been ordered yet."
 
 4. Click **Confirm**. A green box appears: **"Order placed and independently verified"**, with 10 green checks.
@@ -34,7 +34,7 @@ Click **New conversation** before each of these.
 |---|---|---|
 | `Three nut-free rye rolls for Friday after 5 PM.` | Refuses to promise they're nut-free | "Staff haven't verified the allergens for rye rolls, so the agent won't make that promise." |
 | `Ten sourdough loaves for Friday after 5 PM.` | Explains only 8 are in stock and offers 8 instead | "It checked live stock instead of guessing." |
-| `Three sourdough loaves and ten croissants for Friday after 5 PM, within €10.` | Says €36.40 is over the €10 budget | "The budget is enforced by the controller, not just by the AI's judgement." |
+| `Three sourdough loaves and ten croissants for Friday after 5 PM, within ₹500.` | Says ₹1,440 is over the ₹500 budget | "The budget is enforced by the controller, not just by the AI's judgement." |
 | `I'd like to order some bread.` | Suggests whole-wheat (Alice's preference) and asks how many | "Missing information means a question, not a made-up order." |
 
 **Optional:** on a proposal, click **Decline**. The **Business → Orders** page shows nothing was written.

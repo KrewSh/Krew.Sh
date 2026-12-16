@@ -80,7 +80,7 @@ POST /api/confirmations/{token}/decline → run=rejected, confirmation consumed
 | `orders_for`, `order_view` | Listing: staff can see the whole tenant | tools, routes |
 
 ### Agent-level business rules (`core/tools.py::precheck_order`)
-In order: `limits.max_items` (default 30) → quote → `limits.max_order_total_cents` (default €100) → customer `budget_cents` → `on_hand` stock → `avoid_allergens` present in product → **any** `avoid_allergens` given while the product is not `allergens_verified` → slot in `open_slots`. `precheck_cancel` returns the same "not found or not yours" message for both cases, so it doesn't reveal that an order exists.
+In order: `limits.max_items` (default 30) → quote → `limits.max_order_total_cents` (default ₹2,500, stored in paise) → customer `budget_cents` → `on_hand` stock → `avoid_allergens` present in product → **any** `avoid_allergens` given while the product is not `allergens_verified` → slot in `open_slots`. `precheck_cancel` returns the same "not found or not yours" message for both cases, so it doesn't reveal that an order exists.
 
 ### Staff operations (routes)
 - `PATCH /products/{id}`: price, `on_hand`, `allergens_verified`, `active`. Edits overwrite values directly with **no audit trail**. It returns a 500 if the inventory row is missing.
