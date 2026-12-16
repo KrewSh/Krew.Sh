@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { inr, pct, when } from "../lib/api";
+import { inr, pct, slotDay as day, slotTime as time, when } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { isStaff, useUser } from "../App";
 import { Button, Card, CardHeader, Empty, ErrorNote, Meter, Spinner, Stat, StatusBadge, Table, Td } from "../components/ui";
@@ -15,8 +15,6 @@ type Batch = { id: number; product: string; product_id: number; quantity: number
 type Product = { id: number; sku: string; name: string; category: string; price_cents: number; allergens: string[]; description: string; on_hand: number; active: boolean };
 
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 const items = (o: Order) => o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
 const More = ({ to, children }: { to: string; children: React.ReactNode }) => <Link to={to} className="text-xs font-medium text-brand-700 underline-offset-4 hover:underline">{children}</Link>;

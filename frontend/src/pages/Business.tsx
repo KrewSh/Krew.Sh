@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
-import { api, inr, when } from "../lib/api";
+import { api, inr, slotTime, slotWhen, when } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { isStaff, useUser } from "../App";
 import { Badge, Button, Card, CardHeader, Empty, ErrorNote, Input, Meter, NumberField, PageHeader, Select, Spinner, StatusBadge, Table, Tabs, Td, Textarea, cn, useConfirm } from "../components/ui";
@@ -197,7 +197,7 @@ function Slots({ staff }: { staff: boolean }) {
       <Table head={["Pickup window", "Booked", "Capacity", "Load"]}>
         {r.data.slice(0, 48).map((s) => (
           <tr key={s.id} className="hover:bg-zinc-100/50">
-            <Td className="whitespace-nowrap">{when(s.starts_at)}–{new Date(s.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Td>
+            <Td className="whitespace-nowrap">{slotWhen(s.starts_at)}–{slotTime(s.ends_at)}</Td>
             <Td className="num">{s.booked}</Td>
             <Td>{staff ? <NumberField label={`Capacity of slot ${s.id}`} value={s.capacity} width="w-20" onSave={(v) => a.run(() => api(`/slots/${s.id}`, { method: "PATCH", json: { capacity: v } }), `Capacity for ${when(s.starts_at)} set to ${v}.`)} /> : s.capacity}</Td>
             <Td><div className="h-1.5 w-32 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"><div className={cn("h-full rounded-full", s.booked >= s.capacity ? "bg-red-500" : s.booked / Math.max(1, s.capacity) >= 0.75 ? "bg-amber-400" : "bg-brand-500")} style={{ width: `${Math.min(100, (s.booked / Math.max(1, s.capacity)) * 100)}%` }} /></div></Td>
@@ -256,7 +256,7 @@ function Orders({ staff }: { staff: boolean }) {
               <Td className="font-medium">#{o.id}<div className="whitespace-nowrap text-xs font-normal text-zinc-500">{when(o.created_at)}</div></Td>
               {staff && <Td className="whitespace-nowrap text-sm">{o.customer}</Td>}
               <Td className="text-xs">{o.items.map((i: any) => `${i.quantity} × ${i.name}`).join(", ")}</Td>
-              <Td className="whitespace-nowrap text-xs">{when(o.slot?.starts_at)}</Td>
+              <Td className="whitespace-nowrap text-xs">{slotWhen(o.slot?.starts_at)}</Td>
               <Td className="num font-medium">{inr(o.total_cents)}</Td>
               <Td><StatusBadge status={o.status} /></Td>
               <Td>

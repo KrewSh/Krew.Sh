@@ -1,6 +1,29 @@
 # Fovea implementation roadmap
 
-Based on `docs/PROJECT_MAP.md`. **Revision 3: approved.** Progress: M1.0 done (baseline and migration tooling). Nothing else implemented yet.
+Based on `docs/PROJECT_MAP.md`. **Revision 3: approved.**
+
+## Implementation status (A5 checkpoint, 17 December 2026)
+
+For the final-year submission the work was delivered as a shorter track (A2–A5). The track implements **simplified** versions of some milestones below rather than their full specification. This plan is kept as the design for future work. The roadmap still applies to everything marked deferred.
+
+| Milestone | Status | What exists |
+|---|---|---|
+| M1.0 baseline and migration safeguards | **Done** | `pytest -m eval_baseline` (R2) and `-m migrations` (R1) |
+| M1.1 cancellation locking | **Done** | Order, slot and inventory rows locked in a fixed order |
+| M1.2–M1.8 | Deferred | Not implemented. Only the Gemini call cap (8/min, 150/day) exists; it is not the API rate limiter of M1.6 |
+| M2 order lifecycle | **Partly (A2)** | `POST /orders/{id}/status` (staff): confirmed → ready → collected / no-show. Cancel is limited to confirmed orders, with a row lock and stock returned. Deferred: the stock ledger (M2.1–M2.3), `order_events`, no-show dispositions, slot generation and templates, a daily pickups page |
+| M3 inventory and production | **Partly (A3)** | Ingredient stock with reorder levels and add/remove adjustments. Production tasks: plan (uses nothing), complete (deducts the recipe and adds stock in one locked transaction, refused if short), cancel. Non-negative CHECK constraints. Deferred: made-to-order products and reservation (D3, M3.2–M3.3), recipe management (M3.4), production capacity, waste recording (M3.6), audited adjustment reasons |
+| M4 purchasing | Deferred | Not started |
+| M5 agent improvements | Deferred | Not started. Done instead: the Gemini integration (model `gemini-3.5-flash-lite`, call ids, safe failure handling with no automatic retry) |
+| M6 reporting | Deferred | Not started |
+| A4 design and currency | **Done** | Artisan bakery theme (light and dark), Order Desk naming, INR prices stored in paise |
+| A5 verification | **Done** | Full click-through in the running app with Gemini; bakery-clock pickup times; mobile layout fixes; viva script (`DEMO.md`) |
+
+Other deferred items found during A5:
+- a real bakery timezone setting (slots are UTC, shown as the bakery clock);
+- renaming the `*_cents` money fields (they hold paise);
+- evaluation with a real LLM (evaluation uses the deterministic test provider only);
+- 15 non-blocking frontend lint warnings.
 
 **Revision history**
 - **Revision 2** recorded the approval of decisions D1–D5 and added rules for the inventory ledger, no-show handling, the evaluation-data migration, agent safety and implementation discipline.

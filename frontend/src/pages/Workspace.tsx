@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowUp, Loader2 } from "lucide-react";
-import { api, inr, when } from "../lib/api";
+import { api, inr, slotTime, slotWhen } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { Badge, Button, Card, CardHeader, ErrorNote, Spinner, StatusBadge, Textarea } from "../components/ui";
 import { useUser } from "../App";
@@ -166,7 +166,7 @@ function Message({ turn, busy, onRetry, initial, onDecide }: { turn: Turn; busy:
                 <div className="border-t border-dashed border-zinc-300 pt-2 dark:border-zinc-700">{p.quote.items.map((it) => <QuoteLine key={it.product_id} item={it} />)}</div>
                 <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-zinc-300 pt-2 dark:border-zinc-700"><span className="label-caps text-zinc-500">Total</span><span className="font-display text-2xl num">{inr(p.quote.total_cents)}</span></div>
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-zinc-600">
-                  <dt className="text-zinc-500">Pickup</dt><dd>{when(p.slot?.starts_at)}–{p.slot && new Date(p.slot.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</dd>
+                  <dt className="text-zinc-500">Pickup</dt><dd>{slotWhen(p.slot?.starts_at)}–{p.slot && slotTime(p.slot.ends_at)}</dd>
                   {p.args.budget_cents && <><dt className="text-zinc-500">Budget</dt><dd>{inr(p.args.budget_cents)}</dd></>}
                   {p.args.avoid_allergens?.length > 0 && <><dt className="text-zinc-500">Free of</dt><dd>{p.args.avoid_allergens.join(", ")} (verified products only)</dd></>}
                 </dl>

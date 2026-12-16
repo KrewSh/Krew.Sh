@@ -106,7 +106,7 @@ export default function App() {
           <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-9">
             <div className="-mx-4 -mt-6 mb-6 flex items-center gap-1 overflow-x-auto border-b border-crumb bg-oat px-4 py-2.5 md:hidden dark:border-zinc-800 dark:bg-zinc-900">
               <Monogram className="mr-2 size-7 text-[10px]" />
-              {menu.flatMap((g) => g.items).map(({ to, label, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => cn("shrink-0 border-b-2 px-2.5 py-1 text-xs", isActive ? "border-red-600 font-medium text-zinc-900" : "border-transparent text-zinc-600")}>{label}</NavLink>)}
+              {menu.flatMap((g) => g.items).map(({ to, label, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => cn("shrink-0 border-b-2 px-2.5 py-1 text-xs", isActive ? "border-red-600 font-medium text-zinc-900 dark:text-zinc-50" : "border-transparent text-zinc-600")}>{label}</NavLink>)}
             </div>
             <div className="mx-auto max-w-6xl rise">
               <Routes>

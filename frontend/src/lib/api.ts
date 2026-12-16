@@ -26,3 +26,12 @@ const rupeesAndPaise = new Intl.NumberFormat("en-IN", { style: "currency", curre
 export const inr = (paise: number | null | undefined) => (paise == null ? "—" : (paise % 100 ? rupeesAndPaise : rupees).format(paise / 100));
 export const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 export const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+
+// Pickup slots run on the bakery's clock, which the backend stores and reasons about in UTC
+// ("Friday after 5 PM" means a Friday 17:00 slot). Show them on that clock, not the browser's own
+// timezone, so a 5 PM slot never appears as 1 AM the next day. Times when something happened
+// (an order being placed) still use `when`, in the viewer's local time.
+const BAKERY_CLOCK = "UTC";
+export const slotWhen = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: BAKERY_CLOCK }) : "—");
+export const slotTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: BAKERY_CLOCK });
+export const slotDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: BAKERY_CLOCK });

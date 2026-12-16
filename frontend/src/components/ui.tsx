@@ -29,7 +29,7 @@ export function Button({ variant = "primary", size = "md", loading, className, c
 }
 
 export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("paper rounded-lg border border-crumb bg-vanilla dark:border-zinc-800 dark:bg-zinc-900", className)} {...p} />;
+  return <div className={cn("paper min-w-0 rounded-lg border border-crumb bg-vanilla dark:border-zinc-800 dark:bg-zinc-900", className)} {...p} />;
 }
 
 /** Card heading: serif title over a hairline rule. `icon` is accepted for compatibility but kept quiet. */
