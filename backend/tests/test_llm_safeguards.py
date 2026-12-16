@@ -132,6 +132,49 @@ def test_request_is_bounded_and_key_is_only_in_the_header(fake_gemini):
     assert settings().gemini_model in call["url"]
 
 
+def test_default_model_is_a_current_one():
+    # gemini-2.5-flash returned 404 for this project after its deprecation date.
+    assert type(settings()).model_fields["gemini_model"].default == "gemini-3.5-flash-lite"
+
+
+def test_unavailable_model_404_explains_what_to_change(fake_gemini):
+    fake_gemini["status"] = 404
+    with pytest.raises(ProviderError, match="not available to this API key") as e:
+        GeminiProvider().step("system", [{"role": "user", "content": "hi"}], [])
+    assert "GEMINI_MODEL" in str(e.value) and FAKE_KEY not in str(e.value)
+    assert len(fake_gemini["calls"]) == 1, "no fallback to other models"
+
+
+def test_function_call_ids_round_trip_and_answering_model_is_recorded(fake_gemini, monkeypatch):
+    def post(url, json=None, headers=None, timeout=None):
+        fake_gemini["calls"].append({"url": url, "json": json, "headers": headers})
+        return httpx.Response(200, json={"modelVersion": "gemini-3.5-flash-lite-test", "candidates": [{"content": {"parts": [
+            {"functionCall": {"id": "call-abc", "name": "list_products", "args": {}}}]}}]})
+    monkeypatch.setattr(prov.httpx, "post", post)
+    p = GeminiProvider()
+    step = p.step("system", [{"role": "user", "content": "hi"}], [])
+    assert step.tool_calls[0]["id"] == "call-abc" and step.model == "gemini-3.5-flash-lite-test"
+    history = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "", "tool_calls": step.tool_calls, "raw": step.raw},
+               {"role": "tool", "tool_call_id": "call-abc", "name": "list_products", "content": {"products": []}}]
+    p.step("system", history, [])
+    response = fake_gemini["calls"][-1]["json"]["contents"][-1]["parts"][0]["functionResponse"]
+    assert response["id"] == "call-abc" and response["name"] == "list_products"
+
+
+def test_locally_generated_call_ids_are_not_sent_back(fake_gemini, monkeypatch):
+    def post(url, json=None, headers=None, timeout=None):
+        fake_gemini["calls"].append({"url": url, "json": json, "headers": headers})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"functionCall": {"name": "list_products", "args": {}}}]}}]})
+    monkeypatch.setattr(prov.httpx, "post", post)
+    p = GeminiProvider()
+    step = p.step("system", [{"role": "user", "content": "hi"}], [])
+    call_id = step.tool_calls[0]["id"]
+    assert call_id.startswith("local-")
+    p.step("system", [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "", "tool_calls": step.tool_calls, "raw": step.raw},
+                      {"role": "tool", "tool_call_id": call_id, "name": "list_products", "content": {}}], [])
+    assert "id" not in fake_gemini["calls"][-1]["json"]["contents"][-1]["parts"][0]["functionResponse"]
+
+
 def test_cap_blocks_before_any_api_call(fake_gemini, monkeypatch):
     monkeypatch.setattr(prov, "_gemini_cap", RequestCap(0, 0))
     with pytest.raises(ProviderError, match="limit"):
@@ -184,3 +227,130 @@ def test_a_chat_message_is_limited_to_the_configured_number_of_model_calls(db, m
     user = db.scalar(select(User).where(User.email == "alice@example.com"))
     r = run_agent(db, user, db.scalar(select(Agent)), "hello", p)
     assert p.calls == 3 and r["status"] == "failed"
+
+
+# ------------------------------------------------------------------ failures: diagnostics, no replay, honest messages
+# All simulated: httpx.post is replaced, so nothing here can reach Google or spend quota.
+
+GOOGLE_503 = {"error": {"code": 503, "status": "UNAVAILABLE", "message": f"The model is overloaded. Please try again later. {FAKE_KEY}"}}
+GOOGLE_429 = {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "You exceeded your current quota.", "details": [
+    {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},
+    {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "37s"}]}}
+TEXT_REPLY = {"candidates": [{"content": {"parts": [{"text": "Which day would you like?"}]}}], "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5}}
+TOOL_REPLY = {"candidates": [{"content": {"parts": [{"functionCall": {"id": "c1", "name": "list_products", "args": {}}}]}}]}
+
+
+@pytest.fixture
+def scripted_gemini(fake_gemini, monkeypatch):
+    """httpx.post answers from a script: each entry is (status, body) or an exception to raise."""
+    script: list = []
+
+    def post(url, json=None, headers=None, timeout=None):
+        fake_gemini["calls"].append({"url": url, "json": json, "headers": headers})
+        item = script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return httpx.Response(item[0], json=item[1])
+
+    monkeypatch.setattr(prov.httpx, "post", post)
+    fake_gemini["script"] = script
+    return fake_gemini
+
+
+def chat(c, h, message, continue_run_id=None):
+    agent_id = c.get("/api/agents", headers=h).json()[0]["id"]
+    return c.post(f"/api/agents/{agent_id}/chat", headers=h, json={"message": message, "continue_run_id": continue_run_id})
+
+
+def test_overload_503_is_reported_with_googles_category_and_key_scrubbed(scripted_gemini):
+    scripted_gemini["script"].append((503, GOOGLE_503))
+    with pytest.raises(ProviderError) as e:
+        GeminiProvider().step("system", [{"role": "user", "content": "secret order text"}], [])
+    assert "503" in str(e.value) and "busy" in str(e.value)
+    d = e.value.detail
+    assert d["http_status"] == 503 and d["google_status"] == "UNAVAILABLE" and e.value.retryable
+    assert FAKE_KEY not in str(d) and "[redacted]" in d["google_message"]
+    assert "secret order text" not in str(d), "the request is never copied into diagnostics"
+    assert len(scripted_gemini["calls"]) == 1
+
+
+def test_rate_limit_429_records_which_quota_and_how_long_to_wait(scripted_gemini):
+    scripted_gemini["script"].append((429, GOOGLE_429))
+    with pytest.raises(ProviderError) as e:
+        GeminiProvider().step("system", [{"role": "user", "content": "hi"}], [])
+    assert "429" in str(e.value) and "37s" in str(e.value)
+    assert e.value.detail["google_status"] == "RESOURCE_EXHAUSTED" and e.value.detail["retry_after"] == "37s"
+    assert e.value.detail["quota"] == ["GenerateRequestsPerMinutePerProjectPerModel-FreeTier"]
+    assert e.value.retryable and len(scripted_gemini["calls"]) == 1
+
+
+def test_timeout_is_reported_as_a_timeout_not_a_connection_problem(scripted_gemini):
+    scripted_gemini["script"] += [httpx.ReadTimeout("slow"), httpx.ConnectError("offline")]
+    with pytest.raises(ProviderError, match="did not answer within 60 seconds") as timeout:
+        GeminiProvider().step("system", [{"role": "user", "content": "hi"}], [])
+    with pytest.raises(ProviderError, match="Could not reach") as offline:
+        GeminiProvider().step("system", [{"role": "user", "content": "hi"}], [])
+    assert timeout.value.detail["error"] == "timeout" and offline.value.detail["error"] == "connection"
+    assert timeout.value.retryable and offline.value.retryable
+    assert len(scripted_gemini["calls"]) == 2, "one attempt each, no automatic retry"
+
+
+def test_configuration_errors_are_not_offered_a_retry(scripted_gemini):
+    scripted_gemini["script"] += [(404, {"error": {"status": "NOT_FOUND"}}), (403, {"error": {"status": "PERMISSION_DENIED"}})]
+    for _ in range(2):
+        with pytest.raises(ProviderError) as e:
+            GeminiProvider().step("system", [{"role": "user", "content": "hi"}], [])
+        assert not e.value.retryable
+
+
+def test_failed_chat_says_nothing_was_ordered_and_traces_safe_diagnostics(db, scripted_gemini):
+    from app.main import app
+    from sqlalchemy import func, select
+    from app.models import AuditEvent, Confirmation, Order
+    c, orders_before = TestClient(app), db.scalar(select(func.count()).select_from(Order))
+    h = login(c)
+    scripted_gemini["script"].append((503, GOOGLE_503))
+    r = chat(c, h, "Two loaves for Friday, my email is alice@example.com").json()
+    assert len(scripted_gemini["calls"]) == 1, "no automatic retry"
+    assert r["status"] == "failed" and "503" in r["reply"] and r["provider"].startswith("Gemini"), "no silent provider switch"
+    assert r["provider_error"] == {"retryable": True, "http_status": 503, "nothing_ordered": True}
+    assert "proposal" not in r
+    db.expire_all()
+    assert db.scalar(select(func.count()).select_from(Order)) == orders_before
+    assert db.scalar(select(func.count()).select_from(Confirmation).where(Confirmation.run_id == r["run_id"])) == 0
+    event = db.scalar(select(AuditEvent).where(AuditEvent.run_id == r["run_id"], AuditEvent.stage == "MODEL_ERROR"))
+    assert event.data["google_status"] == "UNAVAILABLE" and event.data["http_status"] == 503
+    assert FAKE_KEY not in str(event.data) and "Two loaves" not in str(event.data)
+
+
+def test_a_failure_part_way_through_writes_nothing(db, scripted_gemini):
+    """First model call works and a read-only tool runs; the second call fails. No order, no confirmation."""
+    from app.main import app
+    from sqlalchemy import func, select
+    from app.models import Confirmation, Order
+    c, orders_before = TestClient(app), db.scalar(select(func.count()).select_from(Order))
+    h = login(c)
+    scripted_gemini["script"] += [(200, TOOL_REPLY), (503, GOOGLE_503)]
+    r = chat(c, h, "Two loaves for Friday").json()
+    assert r["status"] == "failed" and r["provider_error"]["nothing_ordered"] and len(scripted_gemini["calls"]) == 2
+    db.expire_all()
+    assert db.scalar(select(func.count()).select_from(Order)) == orders_before
+    assert db.scalar(select(func.count()).select_from(Confirmation).where(Confirmation.run_id == r["run_id"])) == 0
+
+
+def test_a_failed_message_is_never_carried_into_the_next_request(db, scripted_gemini):
+    from app.main import app
+    c = TestClient(app)
+    h = login(c)
+    scripted_gemini["script"] += [(200, TEXT_REPLY), (503, GOOGLE_503), (200, TEXT_REPLY)]
+    good = chat(c, h, "FIRST: two loaves please").json()
+    failed = chat(c, h, "SECOND: make it rye", continue_run_id=good["run_id"]).json()
+    assert failed["status"] == "failed"
+    # Continuing from the failed run is refused before any model call.
+    refused = chat(c, h, "THIRD: hello?", continue_run_id=failed["run_id"])
+    assert refused.status_code == 409 and len(scripted_gemini["calls"]) == 2
+    # The client continues from the last good reply instead; exactly one call, without the failed text.
+    retry = chat(c, h, "SECOND: make it rye", continue_run_id=good["run_id"]).json()
+    assert retry["status"] == "clarification" and len(scripted_gemini["calls"]) == 3
+    sent = str(scripted_gemini["calls"][-1]["json"]["contents"])
+    assert "FIRST" in sent and sent.count("SECOND") == 1 and "THIRD" not in sent

@@ -111,6 +111,9 @@ def chat(agent_id: int, body: ChatIn, user: User = Depends(current_user), db: Se
         prev = db.get(ExecutionRun, body.continue_run_id)
         if prev is None or prev.user_id != user.id:
             raise HTTPException(404, "Conversation not found")
+        if prev.status == "failed" and prev.failure_category == "integration_failure":
+            # The model never answered that message, so it must not be replayed as context.
+            raise HTTPException(409, "That message failed before the assistant answered, so the conversation cannot continue from it. Continue from the last successful reply or start a new conversation.")
         history = [m for m in (prev.messages or [])]
     try:
         provider = get_provider()

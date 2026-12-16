@@ -62,7 +62,7 @@ def run_agent(db: Session, user: User, agent: Agent, message: str, provider: Pro
             run.output_tokens += step.output_tokens
             run.est_cost_usd += step.cost_usd
             messages.append({"role": "assistant", "content": step.text, "tool_calls": step.tool_calls, "raw": step.raw})
-            trace.event("MODEL_PROPOSAL", "info", step.text[:300] or f"{len(step.tool_calls)} tool call(s)", {"tool_calls": step.tool_calls, "tokens": [step.input_tokens, step.output_tokens]})
+            trace.event("MODEL_PROPOSAL", "info", step.text[:300] or f"{len(step.tool_calls)} tool call(s)", {"tool_calls": step.tool_calls, "tokens": [step.input_tokens, step.output_tokens], "model": step.model})
             if not step.tool_calls:
                 _finish(run, "clarification" if step.text.strip().endswith("?") else "answered", step.text)
                 break
@@ -101,8 +101,11 @@ def run_agent(db: Session, user: User, agent: Agent, message: str, provider: Pro
         else:
             _finish(run, "failed", "The agent did not finish within its step limit.", "model_reasoning")
     except ProviderError as e:
-        trace.event("MODEL_ERROR", "fail", str(e))
+        # The model never answered. No write can have happened (writes need the customer's
+        # confirmation), and this run cannot be continued: see the chat route.
+        trace.event("MODEL_ERROR", "fail", str(e), e.detail)
         _finish(run, "failed", str(e), "integration_failure")
+        result["provider_error"] = {"retryable": e.retryable, "http_status": e.detail.get("http_status"), "nothing_ordered": True}
 
     run.latency_ms = int((time.perf_counter() - t0) * 1000)
     run.messages = [m for m in messages]

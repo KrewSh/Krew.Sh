@@ -64,7 +64,7 @@ cd ../frontend && npm install && npm run dev               # http://localhost:51
 | `LLM_PROVIDER` | Provider |
 |---|---|
 | `anthropic` | Claude tool use (`claude-opus-5-5`) |
-| `gemini` | Gemini function calling (`gemini-2.5-flash`) |
+| `gemini` | Gemini function calling (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`) |
 | `deterministic` | Rule-based **test provider (not an LLM)** that drives the same tool loop for offline demos and reproducible evaluation |
 | `auto` (default) | Anthropic if its key is set, else Gemini, else deterministic |
 

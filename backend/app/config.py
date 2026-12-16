@@ -13,7 +13,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-5"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    # gemini-2.5-flash was deprecated (earliest shutdown 1 Dec 2026) and now returns 404 for this project.
+    # 3.5 Flash-Lite is Google's recommended model for new projects. Override with GEMINI_MODEL.
+    gemini_model: str = "gemini-3.5-flash-lite"
     # Free-tier quota protection. Each Gemini API call counts (one chat message may need several).
     # Enforced in-process with a lock; run a single API process (the start scripts do).
     gemini_max_requests_per_minute: int = 8
