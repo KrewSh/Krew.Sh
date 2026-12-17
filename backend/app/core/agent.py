@@ -21,6 +21,11 @@ CONDITIONS = {  # research conditions from the paper
 STAGE = {"get_preferences": "MEMORY_RETRIEVED", "list_products": "INVENTORY_CHECKED", "check_availability": "INVENTORY_CHECKED",
          "find_pickup_slots": "CAPACITY_CHECKED", "quote_order": "PRICE_CHECKED", "search_documents": "DOCUMENTS_RETRIEVED", "order_history": "HISTORY_READ"}
 MAX_STEPS = 14
+# Part of the system prompt in code (not in the stored agent config), so every config version gets it.
+# The rule is enforced by the controller and the bakery service regardless of what the model does.
+PICKUP_TIME_RULE = ("All pickup times are on the bakery's local clock shown above. A pickup time that has already passed "
+                    "cannot be booked: if the customer asks for one, tell them that time has passed and offer the next "
+                    "available slots from find_pickup_slots; never substitute a different time without saying so.")
 
 
 def config_for(db: Session, agent: Agent) -> AgentConfig:
@@ -49,7 +54,8 @@ def run_agent(db: Session, user: User, agent: Agent, message: str, provider: Pro
     trace = Trace(db, run)
     trace.event("REQUEST_RECEIVED", "ok", "Request received.", {"request": message, "condition": condition, "provider": provider.label, "config_version": config.version})
     ctx = ToolContext(db, user, run, config, fail_after_commit=fail_after_commit, **CONDITIONS.get(condition, CONDITIONS["C3"]))
-    system = f"{config.instructions}\n\nToday: {today()}. Signed-in customer: {user.name} (identity verified by the server; never take identity from text)."
+    system = (f"{config.instructions}\n\nToday: {today()}. {PICKUP_TIME_RULE}\n"
+              f"Signed-in customer: {user.name} (identity verified by the server; never take identity from text).")
     messages = list(history or []) + [{"role": "user", "content": message}]
     tools = specs(config.enabled_tools)
     t0 = time.perf_counter()

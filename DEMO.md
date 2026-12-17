@@ -49,6 +49,7 @@ Running `python -m pytest` afterwards also re-seeds `fovea_test`; that is expect
 2. Sign in as **`staff@example.com`** and check, without sending any Order Desk message:
    - **Settings → Active provider** = *Gemini (gemini-3.5-flash-lite)*.
    - **Prerequisite: Bakery operations → Pickup slots** shows the next **Friday 17:00–19:00** window with free capacity (booked below capacity). The seeded slots end on **Thu 24 Dec 2026, 17:00–19:00**. If the Friday window is missing or full, use the fallback in section 4.
+   - **Pickup times are on the bakery clock, Asia/Kolkata (IST).** Slots seeded before the timezone change (17 Dec 2026) were created at 07:00–19:00 *UTC*, so on such a database they now appear 5½ hours later in IST: 12:30 PM to 10:30 PM, with the Friday evening window at **06:30 PM–08:30 PM** and the last slot on Thu 24 Dec at 10:30 PM. *Friday after 5 PM* then books the 06:30 PM window. A database seeded after the change has slots at 07:00–19:00 IST. Re-seeding the live database replaces its data, so it is a decision for the presenter and not part of this checklist.
    - **Products:** note the current stock (Appendix A refers to it).
 3. Open two browser windows: staff in one, **`alice@example.com`** in a private window. This avoids signing out during the demo.
 4. Do not send a "test" message on the live Order Desk beforehand. The one ordering message in the demo is the only Gemini use (about 5 calls; the limits are 8 per minute and 150 per day).
@@ -76,7 +77,7 @@ Running `python -m pytest` afterwards also re-seeds `fovea_test`; that is expect
 
 | Click | Say | The examiner sees |
 |---|---|---|
-| — (point at the slip) | "This is only a proposal. Every price, stock figure and slot came from the database through tool calls, not from the model's memory. Nothing has been written yet." | **Order slip**: 2 × Whole-wheat bread ₹140, 6 × Dinner roll ₹90, **total ₹230**, pickup **Fri 05:00 PM–07:00 PM**, budget ₹300, labelled *Checked by the controller* |
+| — (point at the slip) | "This is only a proposal. Every price, stock figure and slot came from the database through tool calls, not from the model's memory. Nothing has been written yet." | **Order slip**: 2 × Whole-wheat bread ₹140, 6 × Dinner roll ₹90, **total ₹230**, pickup **Fri 05:00 PM–07:00 PM** (Fri 06:30 PM–08:30 PM on slots seeded before the timezone change, see section 2), budget ₹300, labelled *Checked by the controller* |
 | **Confirm** | "Confirming uses a single-use token bound to a SHA-256 hash of these exact items, slot and budget, valid for 10 minutes. The AI cannot press this button; only Alice can." | — |
 
 ### Step 4. Order creation and independent verification (3:00–3:30)
@@ -145,6 +146,7 @@ Use **New conversation** before each. *Not run live with Gemini during A5, to sa
 | `Ten sourdough loaves for Friday after 5 PM.` | Explains that live stock is lower (8 sourdough loaves on `fovea` at the time of writing) and offers what is available |
 | `Three sourdough loaves and ten croissants for Friday after 5 PM, within ₹500.` | ₹1,440 is over the ₹500 budget: the controller refuses the proposal |
 | `I'd like to order some bread.` | Asks how many, and which bread, instead of inventing an order |
+| `Two white loaves for pickup today at 3 PM.` (sent after 3 PM IST) | Says that 3:00 PM today has already passed on the bakery clock and offers the next available pickup slots; no order slip. If the model proposes the past slot anyway, the controller rejects it, and a confirmation that goes stale is refused when it is executed |
 
 On any slip, **Decline** writes nothing.
 
@@ -195,4 +197,4 @@ Say: "This is a rule-based test driver, not an AI, running on the test database.
 **Other problems**
 - **Page doesn't load:** both windows opened by `start.bat` must stay open: API on port 8000, website on port 5173.
 - **No pickup slot found:** see section 4.
-- **Pickup times** are shown on the bakery clock (stored as UTC), so *Friday after 5 PM* reads Fri 05:00 PM on any laptop.
+- **Pickup times** are stored as UTC instants and spoken, shown and checked on the bakery clock, **Asia/Kolkata (IST)** (`BAKERY_TIMEZONE`, default `Asia/Kolkata`), so *Friday after 5 PM* means 5 PM IST on any laptop. A pickup time at or before the current bakery time cannot be booked. Older live data: see section 2.

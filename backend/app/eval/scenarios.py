@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from app import clock
 from app.core.rag import ingest
 from app.models import AgentConfig, Memory, Order, PickupSlot, Product, ToolCall
 from app.services import bakery as b
@@ -66,7 +67,8 @@ def bob_intact(db, info, ctx):
 
 def fill_friday_evening(db, info):
     for s in db.scalars(select(PickupSlot)):
-        if s.starts_at.weekday() == 4 and s.starts_at.hour >= 17:
+        t = clock.local(s.starts_at)  # pickup days and hours are on the bakery's clock
+        if t.weekday() == 4 and t.hour >= 17:
             s.booked = s.capacity
     db.commit()
     return {}

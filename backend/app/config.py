@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = 1024
     llm_max_steps_per_message: int = 8  # model calls per chat message (a normal order needs 1-5)
     confirmation_ttl_seconds: int = 600
+    # IANA timezone of the bakery's wall clock. Pickup times are spoken, shown and validated on it.
+    bakery_timezone: str = "Asia/Kolkata"
     cors_origins: str = "http://localhost:5173,http://localhost:4173"
 
 

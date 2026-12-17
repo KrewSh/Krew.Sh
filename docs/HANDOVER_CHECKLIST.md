@@ -6,7 +6,7 @@ A checklist for submitting the project and for anyone who takes it over. Tick ea
 
 ## 1. What is in the repository
 
-- [ ] `backend/`: FastAPI application (`app/`), Alembic migrations (`alembic/`, two revisions: `e1b42fd0e2d7`, `751454e4fea9`), database init script (`db-init/01-init.sql`), tests (`tests/`, 135 tests in 10 files), `requirements.txt`, `Dockerfile`.
+- [ ] `backend/`: FastAPI application (`app/`), Alembic migrations (`alembic/`, two revisions: `e1b42fd0e2d7`, `751454e4fea9`), database init script (`db-init/01-init.sql`), tests (`tests/`, 144 tests in 11 files), `requirements.txt`, `Dockerfile`.
 - [ ] `frontend/`: React app (`src/`), product photos with credits (`public/photos/CREDITS.md`), `nginx.conf`, `Dockerfile`, [frontend README](../frontend/README.md).
 - [ ] Root: `README.md`, `DEMO.md`, `CLAUDE.md`, `docker-compose.yml`, `.env.example`, `start.bat`, `start.sh`, `reset-demo.bat`.
 - [ ] `docs/`: `architecture.svg`, `IMPLEMENTATION_ROADMAP.md`, `PROJECT_MAP.md` (historical snapshot with a "changes since" table), `VIVA_PREPARATION.md`, `VIVA_QUESTIONS.md`, this checklist.
@@ -41,7 +41,7 @@ Alternative: everything in Docker with `docker compose up --build` after copying
 Run these against the **test** database only. `tests/conftest.py` points pytest at `fovea_test` and forces the deterministic provider, so the tests never touch the demo data or spend Gemini quota.
 
 - [ ] Database container running (`docker compose up -d db`). The test fixtures migrate `fovea_test` to the latest revision automatically before the tests start.
-- [ ] Full test suite: `cd backend; python -m pytest -q` → 135 passed.
+- [ ] Full test suite: `cd backend; python -m pytest -q` → 144 passed.
 - [ ] Regression guards (included in the full run): `python -m pytest -m eval_baseline` and `python -m pytest -m migrations`.
 - [ ] Frontend: `cd frontend; npm run build` (type-check and build) and `npm run lint` (15 known non-blocking warnings, no errors).
 - [ ] The architecture diagram renders in the README on the repository page.

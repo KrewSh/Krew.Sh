@@ -5,6 +5,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from app import clock
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -69,11 +70,37 @@ def quote(db: Session, tenant_id: int, lines: list[Line]) -> dict:
 
 
 def open_slots(db: Session, tenant_id: int, after: datetime | None = None, before: datetime | None = None) -> list[PickupSlot]:
-    q = select(PickupSlot).where(PickupSlot.tenant_id == tenant_id, PickupSlot.booked < PickupSlot.capacity)
-    q = q.where(PickupSlot.starts_at >= (after or datetime.now(timezone.utc)))
+    """Bookable slots: free capacity and a start strictly in the future. `after` can narrow
+    the window but never reaches back before now. Naive datetimes are bakery local time."""
+    q = select(PickupSlot).where(PickupSlot.tenant_id == tenant_id, PickupSlot.booked < PickupSlot.capacity, PickupSlot.starts_at > clock.now())
+    if after:
+        q = q.where(PickupSlot.starts_at >= clock.as_instant(after))
     if before:
-        q = q.where(PickupSlot.starts_at < before)
+        q = q.where(PickupSlot.starts_at < clock.as_instant(before))
     return list(db.scalars(q.order_by(PickupSlot.starts_at)))
+
+
+def slot_alternatives(db: Session, tenant_id: int, limit: int = 3) -> str:
+    alts = open_slots(db, tenant_id)[:limit]
+    return "; ".join(f"{clock.label(s.starts_at)} (slot {s.id})" for s in alts) if alts else "none in the current schedule"
+
+
+def check_slot_bookable(db: Session, tenant_id: int, slot: PickupSlot | None) -> None:
+    """Raises BusinessError unless the slot exists for this tenant, has not started
+    (on the bakery clock) and has free capacity. Used before proposing and again,
+    under the row lock, when the confirmed order is written."""
+    if slot is None or slot.tenant_id != tenant_id:
+        raise BusinessError("unknown_slot", "That pickup slot does not exist.")
+    now = clock.now()
+    if clock.is_past(slot.starts_at, now):
+        raise BusinessError(
+            "slot_in_past",
+            f"The pickup time {clock.label(slot.starts_at)} has already passed (it is now {clock.label(now)} at the bakery), "
+            f"so it cannot be booked. Next available pickup slots: {slot_alternatives(db, tenant_id)}.",
+            {"slot_id": slot.id, "starts_at": clock.local(slot.starts_at).isoformat(), "now": clock.local(now).isoformat()})
+    if slot.booked >= slot.capacity:
+        raise BusinessError("slot_full", f"The pickup slot {clock.label(slot.starts_at)} is fully booked. "
+                            f"Next available pickup slots: {slot_alternatives(db, tenant_id)}.", {"slot_id": slot.id})
 
 
 def find_order_by_key(db: Session, user: User, key: str) -> Order | None:
@@ -101,12 +128,9 @@ def create_order(db: Session, user: User, lines: list[Line], slot_id: int, idemp
     try:
         # Lock the slot and inventory rows so concurrent orders cannot oversell.
         slot = db.scalar(select(PickupSlot).where(PickupSlot.id == slot_id).with_for_update())
-        if slot is None or slot.tenant_id != user.tenant_id:
-            raise BusinessError("unknown_slot", "That pickup slot does not exist.")
-        if slot.starts_at <= datetime.now(timezone.utc):
-            raise BusinessError("slot_in_past", "That pickup slot has already started.")
-        if slot.booked >= slot.capacity:
-            raise BusinessError("slot_full", "That pickup slot is fully booked.", {"slot_id": slot_id})
+        # Re-checked here, under the lock and at write time, so a proposal confirmed after
+        # its slot has started can never create an order, reserve stock or take capacity.
+        check_slot_bookable(db, user.tenant_id, slot)
 
         q = quote(db, user.tenant_id, [Line(pid, qty) for pid, qty in sorted(merged.items())])
         if budget_cents is not None and q["total_cents"] > budget_cents:
@@ -157,7 +181,7 @@ def cancel_order(db: Session, user: User, order_id: int) -> Order:
         if order.status != "confirmed":
             raise BusinessError("not_cancellable", f"Only confirmed orders can be cancelled; this order is {order.status.replace('_', '-')}.")
         slot = db.scalar(select(PickupSlot).where(PickupSlot.id == order.slot_id).with_for_update().execution_options(**locked))
-        if slot and slot.starts_at <= datetime.now(timezone.utc):
+        if slot and clock.is_past(slot.starts_at):
             raise BusinessError("too_late", "Orders cannot be cancelled after pickup has started.")
         for it in sorted(order.items, key=lambda i: i.product_id):
             inv = db.scalar(select(Inventory).where(Inventory.product_id == it.product_id).with_for_update().execution_options(**locked))

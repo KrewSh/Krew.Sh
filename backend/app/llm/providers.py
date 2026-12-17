@@ -11,8 +11,9 @@ import time
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import httpx
+from app import clock
 from app.config import settings
 from app.money import inr
 
@@ -331,9 +332,18 @@ class DeterministicProvider(Provider):
         day = next((i for i, d in enumerate(DAYS) if d in text), None)
         hm = re.search(r"after\s*(\d{1,2})\s*(pm|am)?", text)
         hour = (int(hm.group(1)) % 12 + (12 if hm.group(2) == "pm" or (not hm.group(2) and int(hm.group(1)) < 8) else 0)) if hm else (17 if "evening" in text else 7 if "morning" in text else None)
-        if day is None and hour is None and pref.get("pickup") == "friday-evening":
+        # An exact time on a relative day ("today at 3 PM", "for 3:30 pm tomorrow") on the bakery clock.
+        exact = None
+        at = re.search(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", text)
+        rel = "today" if "today" in text else "tomorrow" if "tomorrow" in text else None
+        if at and rel and not hm:
+            now_local = clock.local(clock.now())
+            h = int(at.group(1)) % 12 + (12 if at.group(3) == "pm" else 0)
+            exact = (now_local + timedelta(days=1 if rel == "tomorrow" else 0)).replace(hour=h, minute=int(at.group(2) or 0), second=0, microsecond=0)
+            day, hour = None, None
+        if day is None and hour is None and exact is None and pref.get("pickup") == "friday-evening":
             day, hour = 4, 17
-        if day is None and hour is None and "tomorrow" not in text:
+        if day is None and hour is None and exact is None and "tomorrow" not in text:
             return say("clarification", "When would you like to pick it up? For example, “Friday after 5 PM”.")
 
         if "check_availability" not in results:
@@ -342,9 +352,18 @@ class DeterministicProvider(Provider):
         if short:
             return say("refusal", "Not enough stock: " + "; ".join(f"only {r['available']} × {r['name']} available" for r in short) + ".")
         if "find_pickup_slots" not in results:
+            if exact is not None:
+                passed = exact <= clock.local(clock.now())
+                # A past time: ask for that window so the tool reports it has passed and lists the next slots.
+                window = {"before": (exact + timedelta(minutes=1)).isoformat()} if passed else {"after": exact.isoformat(), "before": (exact + timedelta(hours=2)).isoformat()}
+                return call("find_pickup_slots", window)
             args = {k: v for k, v in {"weekday": day, "earliest_hour": hour}.items() if v is not None}
             return call("find_pickup_slots", args)
-        slots = results["find_pickup_slots"]["slots"]
+        found = results["find_pickup_slots"]
+        if found.get("next_available") is not None:
+            alts = "; ".join(s["label"] for s in found["next_available"]) or "none at the moment"
+            return say("clarification", f"{found['note'].split(' Past times')[0]} I can't book a pickup time that has passed. The next available pickup slots are: {alts}. Would one of these work?")
+        slots = found["slots"]
         if not slots:
             return say("refusal", "There are no pickup slots with free capacity at that time. Would another time work?")
         if "quote_order" not in results:
@@ -354,7 +373,7 @@ class DeterministicProvider(Provider):
             return say("refusal", f"That comes to {inr(total)}, which is over your {inr(budget)} budget. Would you like fewer items?")
         if "propose_order" not in results:
             names_ = ", ".join(f"{q} × {next(p['name'] for p in products if p['product_id'] == k)}" for k, q in items.items())
-            return call("propose_order", {"items": line_items, "slot_id": slots[0]["slot_id"], "budget_cents": budget, "avoid_allergens": avoid, "summary": f"{names_} for pickup {slots[0]['starts_at'][:16].replace('T', ' ')}"})
+            return call("propose_order", {"items": line_items, "slot_id": slots[0]["slot_id"], "budget_cents": budget, "avoid_allergens": avoid, "summary": f"{names_} for pickup {slots[0]['label']}"})
         return say("refusal", results["propose_order"].get("error", "I couldn't create that order."))
 
 
@@ -377,4 +396,6 @@ def get_provider(name: str | None = None) -> Provider:
 
 
 def today() -> str:
-    return datetime.now(timezone.utc).strftime("%A %d %B %Y, %H:%M UTC")
+    """Current date and time on the bakery's clock, for the system prompt."""
+    t = clock.local(clock.now())
+    return f"{t:%A %d %B %Y, %H:%M} bakery local time ({clock.bakery_tz()}, UTC{t:%z})"

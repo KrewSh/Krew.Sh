@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from app import clock
 from app.config import settings
 from app.core import controller, memory as mem
 from app.core.agent import config_for, run_agent
@@ -325,7 +326,7 @@ def cancel_production(batch_id: int, user: User = Depends(require_staff), db: Se
 
 @router.get("/slots")
 def slots(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(PickupSlot).where(PickupSlot.tenant_id == user.tenant_id, PickupSlot.starts_at >= datetime.now(timezone.utc)).order_by(PickupSlot.starts_at))
+    rows = db.scalars(select(PickupSlot).where(PickupSlot.tenant_id == user.tenant_id, PickupSlot.starts_at > clock.now()).order_by(PickupSlot.starts_at))
     return [{"id": s.id, "starts_at": s.starts_at, "ends_at": s.ends_at, "capacity": s.capacity, "booked": s.booked} for s in rows]
 
 
@@ -504,4 +505,4 @@ def get_settings(user: User = Depends(current_user)):
         active = f"unavailable: {e}"
     return {"llm_provider": s.llm_provider, "active_provider": active, "anthropic_configured": bool(s.anthropic_api_key), "anthropic_model": s.anthropic_model,
             "gemini_configured": bool(s.gemini_api_key), "gemini_model": s.gemini_model, "gemini_usage": gemini_cap().usage(),
-            "confirmation_ttl_seconds": s.confirmation_ttl_seconds, "user": _user_view(user)}
+            "confirmation_ttl_seconds": s.confirmation_ttl_seconds, "bakery_timezone": s.bakery_timezone, "user": _user_view(user)}

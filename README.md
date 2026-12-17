@@ -50,7 +50,7 @@ Try, as Alice on the **Order Desk**: *"Two whole-wheat loaves and six dinner rol
 | Monitoring and research pages | Execution monitor with full traces (provider, model, tool calls, decisions, tokens, cost); memory; evaluation (B0, C0–C3); reflections; versioned agent configuration |
 | Design (A4, A5) | Artisan bakery light theme and the original dark theme; responsive down to 390 px, with Orders and Production shown as cards on phones; secondary text meets WCAG AA contrast in both themes |
 
-**What uses Gemini and what doesn't.** Only the Order Desk conversation calls Gemini (when a key is configured). Everything else (dashboards, tables, staff actions, the evaluation and all 135 automated tests) runs without any model call. The evaluation and the tests use the deterministic provider, a rule-based **test provider, not an LLM**: its results show that the controller, confirmation and verifier behave correctly, not how well Gemini performs. The Order Desk shows a *Test mode · not an LLM* badge whenever it is active, Settings names it, and runs and evaluation batches record it as `deterministic`.
+**What uses Gemini and what doesn't.** Only the Order Desk conversation calls Gemini (when a key is configured). Everything else (dashboards, tables, staff actions, the evaluation and all 144 automated tests) runs without any model call. The evaluation and the tests use the deterministic provider, a rule-based **test provider, not an LLM**: its results show that the controller, confirmation and verifier behave correctly, not how well Gemini performs. The Order Desk shows a *Test mode · not an LLM* badge whenever it is active, Settings names it, and runs and evaluation batches record it as `deterministic`.
 
 ### Deferred (not implemented)
 
@@ -58,7 +58,6 @@ Try, as Alice on the **Order Desk**: *"Two whole-wheat loaves and six dinner rol
 - **Purchasing** (roadmap M4): suppliers, purchase orders and approvals.
 - **Staff operations agent** (M5): agent tools for staff workflows; the Order Desk serves customers only.
 - **Reporting** (M6), **rate limiting** of the API (M1.6) and **made-to-order** products (D3).
-- **Real bakery timezone:** pickup slots are stored and shown in UTC (the "bakery clock"); there is no IST/timezone setting.
 - **Field names:** money is stored in paise in fields still named `*_cents`; a rename needs a migration.
 - **Evaluation with a real LLM:** evaluation runs on the deterministic provider only; LLM-provider results have not been measured.
 - The deterministic provider only reads budgets written in ₹/Rs/INR (euro amounts fall back to the stored budget).
@@ -153,7 +152,7 @@ or press **Run evaluation** on the Evaluation page as staff. Prompt-injection sc
 cd backend && python -m pytest -q     # needs the db container (uses the fovea_test database)
 ```
 
-135 tests, all on the deterministic provider (API keys are blanked in tests, so they never spend Gemini quota; Gemini failures are simulated). `-m eval_baseline` guards the evaluation outcomes and `-m migrations` the Alembic round trips. Covers business rules, idempotency, ownership, tenant isolation, retrieval permissions, memory expiry/withdrawal, the full spec example end to end, confirmation binding/expiry/reuse, timeout reconciliation, schema and permission rejections, execution budget, prompt injection, unverified allergens and log redaction.
+144 tests, all on the deterministic provider (API keys are blanked in tests, so they never spend Gemini quota; Gemini failures are simulated). `-m eval_baseline` guards the evaluation outcomes and `-m migrations` the Alembic round trips. Covers business rules, idempotency, ownership, tenant isolation, retrieval permissions, memory expiry/withdrawal, the full spec example end to end, confirmation binding/expiry/reuse, timeout reconciliation, schema and permission rejections, execution budget, prompt injection, unverified allergens, log redaction and past pickup times on the bakery clock.
 
 ## API
 
@@ -184,7 +183,7 @@ backend/
   app/services/bakery.py   deterministic, transactional business logic
   app/eval/                15 scenarios, B0 and C0–C3, metrics
   alembic/                 migrations
-  tests/                   pytest suite (135 tests)
+  tests/                   pytest suite (144 tests)
 frontend/src/pages/        Overview (dashboard), Agents + Workspace (Order Desk), Business (bakery operations), Memory, Monitor, Evaluation, Settings
 start.bat · start.sh       one-click launchers
 ```

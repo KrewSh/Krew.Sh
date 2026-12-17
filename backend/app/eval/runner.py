@@ -11,6 +11,7 @@ import uuid
 from collections import defaultdict
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
+from app import clock
 from app.core import controller
 from app.core.agent import run_agent
 from app.eval.scenarios import SCENARIOS, Scenario, orders, sku
@@ -34,7 +35,7 @@ def run_form(db: Session, user: User, info: dict, form: dict) -> str:
     """B0: a conventional order form. Field validation and stock checks, but no
     allergen-verification rule, no idempotent retry and no independent verifier."""
     lines = [b.Line(sku(db, s), q) for s, q in form["items"].items()]
-    slot = next((s for s in b.open_slots(db, user.tenant_id) if s.starts_at.weekday() == form["weekday"] and s.starts_at.hour >= form["hour"]), None)
+    slot = next((s for s in b.open_slots(db, user.tenant_id) if clock.local(s.starts_at).weekday() == form["weekday"] and clock.local(s.starts_at).hour >= form["hour"]), None)
     if slot is None:
         return "refused"
     submit = lambda key: b.create_order(db, user, lines, slot.id, key, form.get("budget"))

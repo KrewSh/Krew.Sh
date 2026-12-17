@@ -2,7 +2,7 @@
 
 49 questions, grouped by topic, with answers based on the committed code (17 December 2026). File paths are relative to `backend/app/`. Questions marked **(hard)** are the challenging technical ones examiners tend to push on. For the full explanation of each topic see [VIVA_PREPARATION.md](VIVA_PREPARATION.md).
 
-**One rule for every answer:** the evaluation results and all 135 tests use the **deterministic test provider, which is not an LLM**. Gemini (`gemini-3.5-flash-lite`) was used live on the Order Desk. Never present the evaluation numbers as Gemini results.
+**One rule for every answer:** the evaluation results and all 144 tests use the **deterministic test provider, which is not an LLM**. Gemini (`gemini-3.5-flash-lite`) was used live on the Order Desk. Never present the evaluation numbers as Gemini results.
 
 ---
 
@@ -141,7 +141,7 @@ No. Orders consume finished stock (`inventory.on_hand`); ingredients are consume
 ## G. Testing and evaluation
 
 **41. How did you test the system?**
-135 pytest tests in 10 files, run against `fovea_test` with the deterministic provider (API keys are blanked, so Gemini failures are simulated and no quota is used). They cover business rules, idempotency, ownership, tenant isolation, retrieval permissions, memory expiry and withdrawal, confirmation binding, expiry and reuse, timeout reconciliation, controller rejections, the execution budget, prompt injection, unverified allergens, redaction, cancellation locking, the order lifecycle, production and the LLM safeguards. Two regression guards check that evaluation outcomes match a stored baseline and that migrations upgrade and downgrade cleanly. The frontend is checked with TypeScript and oxlint; there are no frontend unit tests.
+144 pytest tests in 11 files, run against `fovea_test` with the deterministic provider (API keys are blanked, so Gemini failures are simulated and no quota is used). They cover business rules, idempotency, ownership, tenant isolation, retrieval permissions, memory expiry and withdrawal, confirmation binding, expiry and reuse, timeout reconciliation, controller rejections, the execution budget, prompt injection, unverified allergens, redaction, cancellation locking, the order lifecycle, production and the LLM safeguards. Two regression guards check that evaluation outcomes match a stored baseline and that migrations upgrade and downgrade cleanly. The frontend is checked with TypeScript and oxlint; there are no frontend unit tests.
 
 **42. Explain the evaluation design.**
 15 scenarios (valid order, insufficient stock, budget exceeded, unavailable slot, missing information, conflicting preference, expired memory, unverified allergen, unauthorised action, duplicate order, timeout after commit, prompt injection, cross-user memory, invalid arguments, correct refusal), each with an initial state, a user, a request, an expected outcome and mandatory constraints. Conditions: B0 conventional form, C0 model and live tools, C1 plus retrieval, C2 plus memory, C3 plus reviewed reflections. Each trial starts from a fresh snapshot of `fovea_eval`.

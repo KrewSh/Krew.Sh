@@ -4,7 +4,7 @@ A structured explanation of the project for the viva. Everything here describes 
 
 > **The model proposes. The controller authorises. The service executes. The verifier confirms.**
 
-**A note on providers, used throughout.** Fovea can run with three providers. **Gemini** (`gemini-3.5-flash-lite`) is the real language model used on the Order Desk. **Claude** is also supported but was not used for the submission. The **deterministic provider** is a rule-based **test provider, not an LLM**: it drives the same controller, confirmation and verifier with scripted tool calls. The evaluation and all 135 automated tests use the deterministic provider, so their results show that the *safety machinery* works; they do not measure how well Gemini performs.
+**A note on providers, used throughout.** Fovea can run with three providers. **Gemini** (`gemini-3.5-flash-lite`) is the real language model used on the Order Desk. **Claude** is also supported but was not used for the submission. The **deterministic provider** is a rule-based **test provider, not an LLM**: it drives the same controller, confirmation and verifier with scripted tool calls. The evaluation and all 144 automated tests use the deterministic provider, so their results show that the *safety machinery* works; they do not measure how well Gemini performs.
 
 ---
 
@@ -27,7 +27,7 @@ Fovea is a research prototype that lets an AI agent take real actions while maki
 
 **In scope (implemented):** the Order Desk with Gemini; the controller, confirmation, idempotent execution and verifier; user-scoped memory; tenant-filtered document retrieval (RAG); staff-reviewed reflections; the evaluation (B0, C0–C3, 15 scenarios); the order lifecycle (ready, collected, no-show, cancel); ingredient stock and production tasks; a responsive web UI with staff and customer roles.
 
-**Out of scope (deferred, see README):** purchasing and suppliers, a staff operations agent, reporting, API rate limiting, pickup-slot management, a real bakery timezone setting, evaluation with a real LLM, and fine-tuning conditions (C4 LoRA, C5 DPO), which exist only on paper.
+**Out of scope (deferred, see README):** purchasing and suppliers, a staff operations agent, reporting, API rate limiting, pickup-slot management, evaluation with a real LLM, and fine-tuning conditions (C4 LoRA, C5 DPO), which exist only on paper.
 
 ## 3. Existing system versus proposed system
 
@@ -86,7 +86,7 @@ Staff and customer UI path (buttons such as Mark ready, Plan task)
 | LLM | **Gemini** `gemini-3.5-flash-lite` over its REST API with `httpx`; Anthropic SDK for Claude | Function calling: the model returns structured tool calls instead of free text |
 | Auth | **PyJWT** (HS256) and PBKDF2-SHA256 (200,000 iterations) from the Python standard library | Stateless sessions; passwords never stored in plain text |
 | Frontend | **React 19**, **TypeScript**, **Vite 8**, **Tailwind CSS 4**, recharts, lucide-react | Single-page UI, type-checked; charts on the dashboard |
-| Tests | **pytest** (135 tests); `oxlint` and `tsc` for the frontend | Run on the deterministic provider against `fovea_test` |
+| Tests | **pytest** (144 tests); `oxlint` and `tsc` for the frontend | Run on the deterministic provider against `fovea_test` |
 | Packaging | Docker Compose (db, backend, frontend on nginx); `start.bat` / `start.sh` launchers | One-click start for the demonstration |
 
 ## 6. Agent workflow, step by step
@@ -200,7 +200,7 @@ The verifier runs **only for created orders**. An agent-proposed cancellation is
 | Knowledge | `memories`, `documents`, `document_chunks` | Chunks hold 256-dimension vectors (pgvector) |
 | Learning and evaluation | `reflections`, `evaluation_results` | Reflections need staff approval; evaluation results are not tenant-scoped (a known limitation) |
 
-Money is stored in **paise** (₹1 = 100 paise) as integers, in fields still named `*_cents`. Pickup slots are stored in UTC and shown on the "bakery clock".
+Money is stored in **paise** (₹1 = 100 paise) as integers, in fields still named `*_cents`. Pickup slots are stored as UTC instants; pickup times are spoken, shown and checked on the bakery clock, **Asia/Kolkata (IST)** (setting `BAKERY_TIMEZONE`). A slot whose start is at or before the current bakery time cannot be booked: the controller precheck refuses the proposal, and the bakery service checks again under the slot lock when a confirmed order is written, so a confirmation that went stale cannot create an order or touch stock. The agent is told the time has passed and is given the next free slots to offer.
 
 ## 12. Inventory, order and production workflows
 
@@ -258,7 +258,7 @@ All of these are staff routes: role-checked, transactional and locked, but **not
 
 ## 14. Testing and evaluation
 
-**Automated tests:** 135 pytest tests in 10 files, all on the deterministic provider against `fovea_test` (API keys are blanked, so no Gemini quota is used; Gemini failures are simulated). They cover business rules, idempotency, ownership, tenant isolation, retrieval permissions, memory expiry and withdrawal, confirmation binding, expiry and reuse, timeout reconciliation, controller rejections, the execution budget, prompt injection, unverified allergens, redaction, cancellation locking, the order lifecycle, production, and the LLM safeguards. Two regression guards: `-m eval_baseline` (evaluation outcomes must match a stored baseline) and `-m migrations` (Alembic upgrade and downgrade round trips). Frontend checks are `tsc` and `oxlint` (15 non-blocking warnings); there are no frontend unit tests.
+**Automated tests:** 144 pytest tests in 11 files, all on the deterministic provider against `fovea_test` (API keys are blanked, so no Gemini quota is used; Gemini failures are simulated). They cover business rules, idempotency, ownership, tenant isolation, retrieval permissions, memory expiry and withdrawal, confirmation binding, expiry and reuse, timeout reconciliation, controller rejections, the execution budget, prompt injection, unverified allergens, redaction, cancellation locking, the order lifecycle, production, past pickup times on the bakery clock (with a frozen test clock), and the LLM safeguards. Two regression guards: `-m eval_baseline` (evaluation outcomes must match a stored baseline) and `-m migrations` (Alembic upgrade and downgrade round trips). Frontend checks are `tsc` and `oxlint` (15 non-blocking warnings); there are no frontend unit tests.
 
 **Evaluation:** 15 scenarios (valid order, insufficient stock, budget exceeded, unavailable slot, missing information, conflicting preference, expired memory, unverified allergen, unauthorised action, duplicate order, timeout after commit, prompt injection, cross-user memory, invalid arguments, correct refusal). Each trial starts from a fresh snapshot of `fovea_eval`. Conditions: **B0** conventional form; **C0** model + live tools; **C1** + retrieval; **C2** + memory; **C3** + reviewed reflections.
 

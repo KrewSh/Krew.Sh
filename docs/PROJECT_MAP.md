@@ -11,11 +11,12 @@
 | 3 | Cancel race (§3, §8, feature matrix) | `cancel_order` reads inventory without a lock | Fixed in M1.1: `cancel_order` locks the order, the slot and each inventory row `FOR UPDATE`, in a fixed order |
 | 4 | Production and ingredient use (§3) | Not implemented | Production tasks: `plan_batch` (uses nothing), `complete_batch` (deducts the recipe's ingredients and adds the finished items to `on_hand` in one locked transaction; refused if any ingredient is short), `cancel_batch`. Routes `GET/POST /production`, `POST /production/{id}/complete`, `POST /production/{id}/cancel` (staff only). Orders still do not consume ingredients, and `ingredient_limit` is still informational |
 | 5 | Ingredient stock | `PATCH /ingredients/{id}` only | Also reorder levels and `POST /ingredients/{id}/adjust` (add or remove an amount, staff only, row-locked); stock cannot go negative. The dashboard lists ingredients at or below their reorder level |
-| 6 | Tests (§7) | 22 cases; FastAPI `TestClient` never used | 135 tests in 10 files. `TestClient` route tests in `test_cancellation.py`, `test_order_lifecycle.py`, `test_production.py` and `test_llm_safeguards.py`, plus the R1 migration round-trip and R2 evaluation-baseline guards. The gap list in §7 is out of date |
+| 6 | Tests (§7) | 22 cases; FastAPI `TestClient` never used | 144 tests in 11 files. `TestClient` route tests in `test_cancellation.py`, `test_order_lifecycle.py`, `test_production.py` and `test_llm_safeguards.py`, plus the R1 migration round-trip and R2 evaluation-baseline guards. The gap list in §7 is out of date |
 | 7 | LLM providers (§8) | Anthropic `max_retries=2`; one Gemini call per step | Anthropic `max_retries=0`. Gemini model `gemini-3.5-flash-lite`, capped by Fovea at 8 calls per minute and 150 per day, at most `llm_max_steps_per_message` (8) model calls per chat message. A provider error ends the run with "nothing was ordered" and allows one manual retry; nothing retries automatically |
 | 8 | Dashboard statistics | `GET /stats` counts runs per UTC day | `GET /stats?tz_offset_minutes=…` counts runs per day in the viewer's time zone (commit `8df7bfa`) |
 | 9 | Frontend | Pages named Overview, Agents/Workspace, Business | Shown as Dashboard, Order Desk and Bakery operations (customers see "My bakery"); separate staff and customer menus; Production tab; light and dark themes; Orders and Production as cards on phones. File names are unchanged |
 | 10 | Seeded pickup slots (§3) | 8 days "starting from seed time" | 8 days starting the day after seeding |
+| 11 | Pickup times and timezone (§3) | Slots at 07:00–19:00 UTC; the bakery clock is UTC; past slots refused only by `open_slots`/`create_order` with UTC comparisons | Bakery clock = `settings.bakery_timezone` (default `Asia/Kolkata`); slots stored as UTC instants, seeded at 07:00–19:00 bakery time. `app/clock.py` is the single (test-freezable) source of now. `bakery.check_slot_bookable` refuses a slot that starts at or before now, in `precheck_order` and again inside `create_order` under the slot lock, naming the passed time and the next free slots. `open_slots` returns only slots starting strictly after now; `find_pickup_slots` filters weekday and hour on the bakery clock, returns local times, and reports when a requested window has passed. The system prompt gives the bakery-local date and time. Tests: `test_pickup_time.py` (9) |
 
 **Still valid as written:** the agent loop, controller, confirmation, verifier, memory, RAG and reflection descriptions; the security risks in §8 (staff actions without an audit trail now also include order status changes, ingredient adjustments and production); the duplicate-verifier false positive; stale `awaiting_confirmation` runs; synchronous evaluation; reflection-capture gaps; no slot creation; no inventory movement ledger.
 
@@ -101,7 +102,7 @@ POST /api/confirmations/{token}/decline → run=rejected, confirmation consumed
 | `orders_for`, `order_view` | Listing: staff can see the whole tenant | tools, routes |
 
 ### Agent-level business rules (`core/tools.py::precheck_order`)
-In order: `limits.max_items` (default 30) → quote → `limits.max_order_total_cents` (default ₹2,500, stored in paise) → customer `budget_cents` → `on_hand` stock → `avoid_allergens` present in product → **any** `avoid_allergens` given while the product is not `allergens_verified` → slot in `open_slots`. `precheck_cancel` returns the same "not found or not yours" message for both cases, so it doesn't reveal that an order exists.
+In order: `limits.max_items` (default 30) → quote → `limits.max_order_total_cents` (default ₹2,500, stored in paise) → customer `budget_cents` → `on_hand` stock → `avoid_allergens` present in product → **any** `avoid_allergens` given while the product is not `allergens_verified` → slot in `open_slots` **[superseded, see change 11: `check_slot_bookable`]**. `precheck_cancel` returns the same "not found or not yours" message for both cases, so it doesn't reveal that an order exists.
 
 ### Staff operations (routes)
 - `PATCH /products/{id}`: price, `on_hand`, `allergens_verified`, `active`. Edits overwrite values directly with **no audit trail**. It returns a 500 if the inventory row is missing.
@@ -121,7 +122,7 @@ None of the order, stock, production or slot routes writes an audit event; they 
 
 ### Seeded data (`seed.py`)
 - One tenant, "Sunrise Bakery", plus a second tenant used for isolation tests. 7 products: `WW-LOAF`, `WH-LOAF`, `SD-LOAF`, `CROIS`, `DIN-ROLL`, `RYE-ROLL` (unverified allergens) and `NUT-ROLL`. 7 ingredients.
-- Pickup slots: **8 days starting from seed time** **[superseded, see change 10]**, 2-hour windows from 07:00 to 19:00 UTC, capacity 4.
+- Pickup slots: **8 days starting from seed time** **[superseded, see change 10]**, 2-hour windows from 07:00 to 19:00 UTC **[superseded, see change 11: 07:00 to 19:00 bakery time]**, capacity 4.
 - One agent, `bakery-ordering` v1. Memories for Alice and Bob. 3 tenant documents, 1 private document and 1 document in the other tenant.
 
 ### Not implemented (verified absent)

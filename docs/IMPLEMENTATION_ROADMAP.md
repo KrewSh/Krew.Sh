@@ -19,9 +19,9 @@ For the final-year submission the work was delivered as a shorter track (A2–A5
 | A4 design and currency | **Done** | Artisan bakery theme (light and dark), Order Desk naming, INR prices stored in paise |
 | A5 verification | **Done** | Full click-through in the running app with Gemini; bakery-clock pickup times; mobile layout fixes; viva script (`DEMO.md`) |
 | A5 UI polish (commit `8df7bfa`) | **Done** | On phones, Orders and Production are shown as cards with their action buttons visible; secondary text meets WCAG AA contrast in light and dark themes; small links get larger tap areas. The dashboard counts runs per day in the viewer's time zone (`GET /stats?tz_offset_minutes=…`), with a test in `test_core.py`. No database or migration changes |
+| Pickup-time validation and bakery timezone | **Done** | Pickup times are on the bakery's local clock, `BAKERY_TIMEZONE` (default `Asia/Kolkata`); slots stay stored as UTC instants. A slot whose start is at or before the current bakery time is refused by `bakery.check_slot_bookable` in the agent's precheck and again under the row lock in `create_order`, so a stale confirmation cannot create an order, reserve stock or take capacity. The refusal names the passed time and the next free slots. `app/clock.py` supplies a freezable clock; 9 regression tests in `test_pickup_time.py`. No migration; the evaluation baseline is unchanged |
 
 Other deferred items found during A5:
-- a real bakery timezone setting (slots are UTC, shown as the bakery clock);
 - renaming the `*_cents` money fields (they hold paise);
 - evaluation with a real LLM (evaluation uses the deterministic test provider only);
 - 15 non-blocking frontend lint warnings.

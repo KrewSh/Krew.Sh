@@ -1,7 +1,8 @@
 """Demo data and reproducible snapshots. `reset_and_seed` rebuilds the whole
 database state, so evaluation trials always start from the same snapshot."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
+from app import clock
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app import models as m
@@ -67,7 +68,7 @@ def next_weekday(base: datetime, weekday: int) -> datetime:
 def seed(db: Session, now: datetime | None = None) -> dict:
     from app.core.rag import ingest  # local import: rag depends on models
 
-    now = now or datetime.now(timezone.utc)
+    now = now or clock.now()
     tenant = m.Tenant(name="Sunrise Bakery")
     other = m.Tenant(name="Other Bakery (isolation test)")
     db.add_all([tenant, other])
@@ -95,11 +96,12 @@ def seed(db: Session, now: datetime | None = None) -> dict:
         if sku == "CROIS":  # one planned production task so the Production tab has something to complete
             db.add(m.ProductionBatch(tenant_id=tenant.id, product_id=p.id, quantity=24, status="planned", created_by=users["staff"].id))
 
-    # Pickup slots: next 8 days, 2-hour windows from 07:00 to 19:00 (UTC for simplicity).
-    start = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    # Pickup slots: the next 8 days, 2-hour windows from 07:00 to 19:00 on the bakery's local clock
+    # (settings.bakery_timezone), stored as UTC instants.
+    first = clock.local(now).date() + timedelta(days=1)
     for d in range(8):
         for h in range(7, 19, 2):
-            s = start + timedelta(days=d, hours=h)
+            s = datetime.combine(first + timedelta(days=d), time(h), tzinfo=clock.bakery_tz()).astimezone(timezone.utc)
             db.add(m.PickupSlot(tenant_id=tenant.id, starts_at=s, ends_at=s + timedelta(hours=2), capacity=4))
 
     agent = m.Agent(tenant_id=tenant.id, slug="bakery-ordering", name="Bakery Ordering Agent", domain="bakery",
