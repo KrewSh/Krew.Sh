@@ -5,8 +5,11 @@ import { api, inr, when } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { isStaff, useUser } from "../App";
 import { Monogram } from "../components/art";
-import { Badge, Button, Card, CardHeader, ErrorNote, Input, PageHeader, Spinner, Textarea } from "../components/ui";
+import { Badge, Button, Card, CardHeader, ErrorNote, Input, PageHeader, Spinner, StatusBadge, Textarea } from "../components/ui";
+import { ActorTag } from "../components/pipeline";
 
+// Tools that change data: they only run after the controller returns a confirmation and the customer accepts it.
+const WRITE_TOOLS = ["propose_order", "cancel_order"];
 const TOOLS = ["list_products", "check_availability", "find_pickup_slots", "quote_order", "get_preferences", "search_documents", "order_history", "propose_order", "cancel_order"];
 
 export default function Agents() {
@@ -20,21 +23,34 @@ export default function Agents() {
       <ErrorNote error={agents.error} />
       <div className="grid gap-4">
         {agents.data?.map((a) => (
-          <Card key={a.id} className="p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex gap-4">
+          <Card key={a.id} className="overflow-hidden">
+            <div className="flex flex-wrap items-start justify-between gap-4 p-5">
+              <div className="flex min-w-0 gap-4">
                 <Monogram className="size-14 text-lg" />
-                <div>
-                  <div className="flex items-center gap-2"><h2 className="font-display text-xl font-medium">{a.name}</h2><Badge tone="green">{a.status}</Badge><Badge>v{a.version}</Badge></div>
-                  <p className="mt-1 max-w-2xl text-sm text-zinc-500">{a.description}</p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">{a.config.enabled_tools.map((t: string) => <Badge key={t} className="font-mono">{t}</Badge>)}</div>
-                  <p className="mt-3 text-xs text-zinc-500">Allowed actions: {a.config.allowed_actions.join(", ") || "none"} · max {a.config.limits.max_tool_calls} tool calls · max {inr(a.config.limits.max_order_total_cents)} per order · {a.runs} runs</p>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-2xl font-medium">{a.name}</h2><StatusBadge status={a.status} /><Badge>v{a.version}</Badge></div>
+                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{a.description}</p>
                 </div>
               </div>
               <div className="flex gap-2">
                 {isStaff(user) && <Button variant="secondary" onClick={() => setEditing(a)}><Settings2 className="size-4" />Configure</Button>}
                 <Link to={`/agents/${a.id}`}><Button>Open the Order Desk</Button></Link>
               </div>
+            </div>
+            <div className="grid gap-px border-t border-crumb bg-crumb md:grid-cols-[1fr_1fr_auto] dark:border-zinc-800 dark:bg-zinc-800">
+              <div className="bg-vanilla px-5 py-4 dark:bg-zinc-900">
+                <div className="mb-2 flex items-center gap-2"><ActorTag actor="service" /><span className="text-xs text-zinc-500">reads live records</span></div>
+                <div className="flex flex-wrap gap-1.5">{a.config.enabled_tools.filter((t: string) => !WRITE_TOOLS.includes(t)).map((t: string) => <code key={t} className="rounded-md bg-service-soft px-1.5 py-0.5 text-[11px] text-service dark:bg-service/25 dark:text-brand-200">{t}</code>)}</div>
+              </div>
+              <div className="bg-vanilla px-5 py-4 dark:bg-zinc-900">
+                <div className="mb-2 flex items-center gap-2"><ActorTag actor="controller" /><span className="text-xs text-zinc-500">writes, only after your confirmation</span></div>
+                <div className="flex flex-wrap gap-1.5">{a.config.enabled_tools.filter((t: string) => WRITE_TOOLS.includes(t)).map((t: string) => <code key={t} className="rounded-md bg-controller-soft px-1.5 py-0.5 text-[11px] text-controller dark:bg-controller/20">{t}</code>)}{!a.config.allowed_actions.length && <span className="text-xs text-zinc-500">No write actions allowed</span>}</div>
+              </div>
+              <dl className="grid grid-cols-3 gap-4 bg-vanilla px-5 py-4 text-center md:min-w-72 dark:bg-zinc-900">
+                {[["Tool calls", a.config.limits.max_tool_calls], ["Per order", inr(a.config.limits.max_order_total_cents)], ["Runs", a.runs]].map(([k, v]) => (
+                  <div key={k as string}><dt className="label-caps text-[10px] text-zinc-500">{k}</dt><dd className="mt-1 font-display text-xl num">{v}</dd></div>
+                ))}
+              </dl>
             </div>
           </Card>
         ))}
