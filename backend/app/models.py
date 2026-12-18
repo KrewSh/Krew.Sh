@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
@@ -126,6 +126,9 @@ class Ingredient(Base):
     name: Mapped[str] = mapped_column(String(80))
     stock: Mapped[float] = mapped_column(Float)
     unit: Mapped[str] = mapped_column(String(10))
+    # Stock at or below this level is shown as "low" so staff know to reorder.
+    reorder_level: Mapped[float] = mapped_column(Float, default=0, server_default="0")
+    __table_args__ = (CheckConstraint("stock >= 0", name="ck_ingredients_stock_non_negative"),)
 
 
 class ProductIngredient(Base):
@@ -135,11 +138,27 @@ class ProductIngredient(Base):
     qty_per_unit: Mapped[float] = mapped_column(Float)
 
 
+class ProductionBatch(Base):
+    """A production task: bake `quantity` units of a product. Completing it uses the recipe's
+    ingredients and adds the units to inventory, in one transaction (services/bakery.py)."""
+    __tablename__ = "production_batches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    quantity: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="planned")  # planned | completed | cancelled
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = ts(server_default=func.now())
+    completed_at: Mapped[datetime | None] = ts(nullable=True)
+    __table_args__ = (CheckConstraint("quantity > 0", name="ck_production_batches_quantity_positive"),)
+
+
 class Inventory(Base):
     __tablename__ = "inventory"
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), primary_key=True)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"), index=True)
     on_hand: Mapped[int] = mapped_column(Integer)
+    __table_args__ = (CheckConstraint("on_hand >= 0", name="ck_inventory_on_hand_non_negative"),)
 
 
 class PickupSlot(Base):

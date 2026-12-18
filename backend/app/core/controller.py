@@ -8,7 +8,8 @@ allows the action, (5) business preconditions, (6) execution budget,
 import secrets
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
+from app import clock
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 from app.config import settings
@@ -89,7 +90,7 @@ def _request_confirmation(ctx: ToolContext, name: str, args: dict) -> Decision:
     canon = canonical_args(args)
     token = secrets.token_urlsafe(24)
     ctx.db.add(Confirmation(token=token, run_id=ctx.run.id, user_id=ctx.user.id, tool=name, args=canon, args_hash=b.canonical_hash({"tool": name, "args": canon}),
-                            idempotency_key=f"run{ctx.run.id}-{secrets.token_hex(8)}", expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings().confirmation_ttl_seconds)))
+                            idempotency_key=f"run{ctx.run.id}-{secrets.token_hex(8)}", expires_at=clock.now() + timedelta(seconds=settings().confirmation_ttl_seconds)))
     ctx.db.flush()
     return Decision("confirm", "Customer confirmation required before writing.", args=canon, token=token)
 
@@ -112,7 +113,7 @@ def execute_confirmed(db: Session, user: User, token: str, args: dict, fail_afte
         trace.event("CONFIRMATION_REJECTED", "fail", "Confirmation already used.")
         db.commit()
         raise ConfirmError("This confirmation was already used.", "transaction_failure")
-    if conf.expires_at <= datetime.now(timezone.utc):
+    if conf.expires_at <= clock.now():
         trace.event("CONFIRMATION_REJECTED", "fail", "Confirmation expired.")
         db.commit()
         raise ConfirmError("This confirmation has expired. Ask the agent to propose the order again.")
@@ -120,7 +121,7 @@ def execute_confirmed(db: Session, user: User, token: str, args: dict, fail_afte
         trace.event("CONFIRMATION_REJECTED", "fail", "Confirmed arguments differ from the proposal.", {"proposed": conf.args, "confirmed": args})
         db.commit()
         raise ConfirmError("The confirmed order does not match the proposal.")
-    conf.used_at = datetime.now(timezone.utc)
+    conf.used_at = clock.now()
     trace.event("CUSTOMER_CONFIRMED", "ok", "Customer confirmed the exact proposal.", {"tool": conf.tool, "args": conf.args})
     t0 = time.perf_counter()
     if conf.tool == "propose_order":
@@ -131,7 +132,7 @@ def execute_confirmed(db: Session, user: User, token: str, args: dict, fail_afte
         result = {"status": "succeeded", "order": b.order_view(db, order), "verification": None}
         run.status, run.outcome = "succeeded", f"Order #{order.id} cancelled."
     run.latency_ms += int((time.perf_counter() - t0) * 1000)
-    run.finished_at = datetime.now(timezone.utc)
+    run.finished_at = clock.now()
     db.commit()
     return result
 

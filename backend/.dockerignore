@@ -1,3 +1,6 @@
 __pycache__
 .pytest_cache
 tests
+# Never copy secrets into the image; docker compose passes them as environment variables.
+.env
+.env.*

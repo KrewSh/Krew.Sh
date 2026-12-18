@@ -10,4 +10,4 @@ app.include_router(router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "bakery_timezone": settings().bakery_timezone}

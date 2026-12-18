@@ -1,17 +1,18 @@
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from app import clock
 from app.config import settings
 from app.core import controller, memory as mem
 from app.core.agent import config_for, run_agent
 from app.core.rag import ingest
 from app.db import get_db
 from app.eval.runner import metrics, run_batch
-from app.llm.providers import ProviderError, get_provider
+from app.llm.providers import ProviderError, gemini_cap, get_provider
 from app.models import (Agent, AgentConfig, AuditEvent, Document, EvaluationResult, ExecutionRun, Ingredient, Inventory, Memory, Order,
-                        PickupSlot, Product, Reflection, ToolCall, User)
+                        PickupSlot, Product, ProductIngredient, ProductionBatch, Reflection, ToolCall, User)
 from app.security import current_user, issue_token, require_staff, verify_password
 from app.services import bakery as b
 
@@ -85,7 +86,7 @@ def new_version(agent_id: int, body: ConfigIn, user: User = Depends(require_staf
     unknown = set(body.enabled_tools) - set(TOOLS)
     if unknown or not set(body.allowed_actions) <= {"create_order", "cancel_order"}:
         raise HTTPException(422, f"Unknown tools or actions: {sorted(unknown)}")
-    for k, lo, hi in (("max_tool_calls", 1, 40), ("max_order_total_cents", 100, 100_000), ("max_items", 1, 50)):
+    for k, lo, hi in (("max_tool_calls", 1, 40), ("max_order_total_cents", 100, 10_000_000), ("max_items", 1, 50)):
         if not isinstance(body.limits.get(k), int) or not lo <= body.limits[k] <= hi:
             raise HTTPException(422, f"limits.{k} must be an integer between {lo} and {hi}")
     prev = config_for(db, a)
@@ -111,6 +112,9 @@ def chat(agent_id: int, body: ChatIn, user: User = Depends(current_user), db: Se
         prev = db.get(ExecutionRun, body.continue_run_id)
         if prev is None or prev.user_id != user.id:
             raise HTTPException(404, "Conversation not found")
+        if prev.status == "failed" and prev.failure_category == "integration_failure":
+            # The model never answered that message, so it must not be replayed as context.
+            raise HTTPException(409, "That message failed before the assistant answered, so the conversation cannot continue from it. Continue from the last successful reply or start a new conversation.")
         history = [m for m in (prev.messages or [])]
     try:
         provider = get_provider()
@@ -218,7 +222,7 @@ def products(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 class ProductPatch(BaseModel):
-    price_cents: int | None = Field(None, gt=0, le=100_000)
+    price_cents: int | None = Field(None, gt=0, le=1_000_000)  # paise: at most ₹10,000
     on_hand: int | None = Field(None, ge=0, le=10_000)
     allergens_verified: bool | None = None
     active: bool | None = None
@@ -238,28 +242,91 @@ def patch_product(product_id: int, body: ProductPatch, user: User = Depends(requ
     return {"ok": True}
 
 
+def _ingredient_view(db: Session, i: Ingredient) -> dict:
+    used_by = db.scalars(select(Product.name).join(ProductIngredient, ProductIngredient.product_id == Product.id).where(ProductIngredient.ingredient_id == i.id).order_by(Product.name)).all()
+    return {"id": i.id, "name": i.name, "stock": i.stock, "unit": i.unit, "reorder_level": i.reorder_level,
+            "status": "out" if i.stock <= 0 else "low" if i.stock <= i.reorder_level else "ok", "used_by": list(used_by)}
+
+
 @router.get("/ingredients")
 def ingredients(user: User = Depends(require_staff), db: Session = Depends(get_db)):
-    return [{"id": i.id, "name": i.name, "stock": i.stock, "unit": i.unit} for i in db.scalars(select(Ingredient).where(Ingredient.tenant_id == user.tenant_id).order_by(Ingredient.name))]
+    return [_ingredient_view(db, i) for i in db.scalars(select(Ingredient).where(Ingredient.tenant_id == user.tenant_id).order_by(Ingredient.name))]
 
 
 class StockPatch(BaseModel):
-    stock: float = Field(ge=0, le=100_000)
+    stock: float | None = Field(None, ge=0, le=100_000)          # stock-take: set the counted amount
+    reorder_level: float | None = Field(None, ge=0, le=100_000)
 
 
 @router.patch("/ingredients/{ingredient_id}")
 def patch_ingredient(ingredient_id: int, body: StockPatch, user: User = Depends(require_staff), db: Session = Depends(get_db)):
-    i = db.get(Ingredient, ingredient_id)
+    i = db.scalar(select(Ingredient).where(Ingredient.id == ingredient_id).with_for_update())
     if i is None or i.tenant_id != user.tenant_id:
         raise HTTPException(404, "Ingredient not found")
-    i.stock = body.stock
+    if body.stock is not None:
+        i.stock = round(body.stock, 3)
+    if body.reorder_level is not None:
+        i.reorder_level = round(body.reorder_level, 3)
     db.commit()
-    return {"ok": True}
+    return _ingredient_view(db, i)
+
+
+class AdjustIn(BaseModel):
+    delta: float = Field(ge=-100_000, le=100_000)  # positive = delivery received, negative = used or wasted
+
+
+@router.post("/ingredients/{ingredient_id}/adjust")
+def adjust_ingredient(ingredient_id: int, body: AdjustIn, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return _ingredient_view(db, b.adjust_ingredient(db, user, ingredient_id, body.delta))
+    except b.BusinessError as e:
+        raise HTTPException(404 if e.code == "not_found" else 409 if e.code == "insufficient_ingredient" else 422, e.message)
+
+
+# ------------------------------------------------------------- production
+@router.get("/production")
+def production(user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    rows = db.scalars(select(ProductionBatch).where(ProductionBatch.tenant_id == user.tenant_id)
+                      .order_by((ProductionBatch.status != "planned"), ProductionBatch.id.desc()).limit(100))
+    return [b.batch_view(db, x) for x in rows]
+
+
+class BatchIn(BaseModel):
+    product_id: int
+    quantity: int = Field(ge=1, le=b.MAX_BATCH)
+
+
+def _batch_error(e: b.BusinessError) -> HTTPException:
+    return HTTPException(404 if e.code in ("not_found", "unknown_product") else 422 if e.code in ("invalid_quantity", "no_recipe") else 409, e.message)
+
+
+@router.post("/production")
+def plan_production(body: BatchIn, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return b.batch_view(db, b.plan_batch(db, user, body.product_id, body.quantity))
+    except b.BusinessError as e:
+        raise _batch_error(e)
+
+
+@router.post("/production/{batch_id}/complete")
+def complete_production(batch_id: int, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return b.batch_view(db, b.complete_batch(db, user, batch_id))
+    except b.BusinessError as e:
+        raise _batch_error(e)
+
+
+@router.post("/production/{batch_id}/cancel")
+def cancel_production(batch_id: int, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return b.batch_view(db, b.cancel_batch(db, user, batch_id))
+    except b.BusinessError as e:
+        raise _batch_error(e)
 
 
 @router.get("/slots")
 def slots(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(PickupSlot).where(PickupSlot.tenant_id == user.tenant_id, PickupSlot.starts_at >= datetime.now(timezone.utc)).order_by(PickupSlot.starts_at))
+    rows = db.scalars(select(PickupSlot).where(PickupSlot.tenant_id == user.tenant_id, PickupSlot.starts_at > clock.now()).order_by(PickupSlot.starts_at))
     return [{"id": s.id, "starts_at": s.starts_at, "ends_at": s.ends_at, "capacity": s.capacity, "booked": s.booked} for s in rows]
 
 
@@ -281,7 +348,20 @@ def patch_slot(slot_id: int, body: SlotPatch, user: User = Depends(require_staff
 
 @router.get("/orders")
 def orders(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return [b.order_view(db, o) for o in b.orders_for(db, user, all_in_tenant=True)]
+    names = {u.id: u.name for u in db.scalars(select(User).where(User.tenant_id == user.tenant_id))}
+    return [{**b.order_view(db, o), "customer": names.get(o.user_id)} for o in b.orders_for(db, user, all_in_tenant=True)]
+
+
+class OrderStatusIn(BaseModel):
+    status: str = Field(pattern="^(ready|collected|no_show)$")
+
+
+@router.post("/orders/{order_id}/status")
+def order_status(order_id: int, body: OrderStatusIn, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    try:
+        return b.order_view(db, b.set_order_status(db, user, order_id, body.status))
+    except b.BusinessError as e:
+        raise HTTPException(404 if e.code in ("not_found", "forbidden") else 409, e.message)
 
 
 @router.post("/orders/{order_id}/cancel")
@@ -363,7 +443,8 @@ def run_detail(run_id: int, user: User = Depends(current_user), db: Session = De
 
 
 @router.get("/stats")
-def stats(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def stats(tz_offset_minutes: int = Query(0, ge=-840, le=840), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """tz_offset_minutes: the viewer's UTC offset, so runs are grouped by the same calendar day the dashboard shows."""
     rs = list(db.scalars(_visible_runs(db, user)))
     done = [r for r in rs if r.status not in ("running", "awaiting_confirmation")]
     ok = [r for r in done if r.status in ("succeeded", "answered", "clarification", "refused")]
@@ -371,13 +452,14 @@ def stats(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return {"total_runs": len(rs), "successful_runs": len(ok), "failed_runs": len(done) - len(ok), "policy_rejections": rejections or 0,
             "success_rate": (len(ok) / len(done)) if done else None, "avg_latency_ms": (sum(r.latency_ms for r in done) / len(done)) if done else None,
             "est_cost_usd": sum(r.est_cost_usd for r in rs), "orders": db.scalar(select(func.count()).select_from(Order).where(Order.tenant_id == user.tenant_id, Order.status == "confirmed")),
-            "by_day": _by_day(rs)}
+            "by_day": _by_day(rs, tz_offset_minutes)}
 
 
-def _by_day(rs):
+def _by_day(rs, tz_offset_minutes: int = 0):
+    tz = timezone(timedelta(minutes=tz_offset_minutes))
     days: dict[str, dict] = {}
     for r in rs:
-        d = r.created_at.strftime("%Y-%m-%d")
+        d = r.created_at.astimezone(tz).strftime("%Y-%m-%d")
         x = days.setdefault(d, {"day": d, "succeeded": 0, "other": 0})
         x["succeeded" if r.status == "succeeded" else "other"] += 1
     return sorted(days.values(), key=lambda x: x["day"])[-14:]
@@ -422,4 +504,5 @@ def get_settings(user: User = Depends(current_user)):
     except ProviderError as e:
         active = f"unavailable: {e}"
     return {"llm_provider": s.llm_provider, "active_provider": active, "anthropic_configured": bool(s.anthropic_api_key), "anthropic_model": s.anthropic_model,
-            "gemini_configured": bool(s.gemini_api_key), "gemini_model": s.gemini_model, "confirmation_ttl_seconds": s.confirmation_ttl_seconds, "user": _user_view(user)}
+            "gemini_configured": bool(s.gemini_api_key), "gemini_model": s.gemini_model, "gemini_usage": gemini_cap().usage(),
+            "confirmation_ttl_seconds": s.confirmation_ttl_seconds, "bakery_timezone": s.bakery_timezone, "user": _user_view(user)}

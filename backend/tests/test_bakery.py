@@ -15,13 +15,13 @@ def slot(db):
 
 def test_quote_is_deterministic(db):
     q = b.quote(db, 1, [b.Line(pid(db, "WW-LOAF"), 2), b.Line(pid(db, "DIN-ROLL"), 6)])
-    assert q["total_cents"] == 2 * 420 + 6 * 80
+    assert q["total_cents"] == 2 * 7000 + 6 * 1500
 
 
 def test_create_order_decrements_stock_and_books_slot(db, users):
     p, s = pid(db, "SD-LOAF"), slot(db)
     order, created = b.create_order(db, users["alice"], [b.Line(p, 2)], s, "k1")
-    assert created and order.total_cents == 1160
+    assert created and order.total_cents == 2 * 18000
     assert db.get(Inventory, p).on_hand == 6
     assert db.get(PickupSlot, s).booked == 1
 

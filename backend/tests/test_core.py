@@ -9,7 +9,7 @@ from app.llm.providers import DeterministicProvider
 from app.models import Agent, AuditEvent, Confirmation, ExecutionRun, Order
 from app.core.rag import ingest
 
-REQ = "I want two nut-free loaves and six rolls for Friday after 5 PM, within €20."
+REQ = "I want two nut-free loaves and six rolls for Friday after 5 PM, within ₹300."
 
 
 def agent(db):
@@ -24,8 +24,8 @@ def test_spec_example_end_to_end(db, users):
     r = go(db, users["alice"])
     assert r["status"] == "awaiting_confirmation"
     p = r["proposal"]
-    assert p["quote"]["total_cents"] == 2 * 420 + 6 * 80  # memory: prefers whole-wheat
-    assert p["args"]["avoid_allergens"] == ["nuts"] and p["args"]["budget_cents"] == 2000
+    assert p["quote"]["total_cents"] == 2 * 7000 + 6 * 1500  # memory: prefers whole-wheat
+    assert p["args"]["avoid_allergens"] == ["nuts"] and p["args"]["budget_cents"] == 30000
     assert db.scalar(select(func.count()).select_from(Order)) == 0  # nothing written before confirmation
     out = controller.execute_confirmed(db, users["alice"], p["token"], p["args"])
     assert out["status"] == "succeeded" and out["verification"]["passed"]
@@ -116,3 +116,33 @@ def test_unverified_allergen_is_not_certified(db, users):
 def test_redaction():
     out = redact({"password": "x", "nested": {"api_key": "k", "note": "mail me at alice@example.com"}})
     assert out["password"] == "[redacted]" and out["nested"]["api_key"] == "[redacted]" and "alice@" not in out["nested"]["note"]
+
+
+# ------------------------------------------------------------------ currency: Indian rupees
+
+def test_rupees_use_indian_digit_grouping():
+    from app.money import inr
+    assert [inr(v) for v in (0, 1500, 144000, 15000000, 7050)] == ["₹0", "₹15", "₹1,440", "₹1,50,000", "₹70.50"]
+
+
+@pytest.mark.parametrize("budget_text,paise", [("₹1,500", 150000), ("Rs. 450", 45000), ("₹300", 30000)])
+def test_budgets_written_in_rupees_are_read_in_paise(db, users, budget_text, paise):
+    r = go(db, users["alice"], f"I want two nut-free loaves and six rolls for Friday after 5 PM, within {budget_text}.")
+    assert r["status"] == "awaiting_confirmation" and r["proposal"]["args"]["budget_cents"] == paise
+
+
+def test_over_budget_refusal_is_worded_in_rupees(db, users):
+    r = go(db, users["alice"], "Three sourdough loaves and ten croissants for Friday after 5 PM, within ₹500.")
+    assert r["status"] == "refused" and "₹1,440" in r["reply"] and "₹500" in r["reply"] and "€" not in r["reply"]
+
+
+def test_runs_per_day_uses_the_viewers_calendar_day():
+    """A run at 19:30 UTC on 16 Dec is on 17 Dec for a UTC+8 viewer; the dashboard chart must agree with its header."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from app.api.routes import _by_day
+    runs = [SimpleNamespace(created_at=datetime(2026, 12, 16, 19, 30, tzinfo=timezone.utc), status="succeeded"),
+            SimpleNamespace(created_at=datetime(2026, 12, 16, 10, 0, tzinfo=timezone.utc), status="failed")]
+    assert _by_day(runs) == [{"day": "2026-12-16", "succeeded": 1, "other": 1}]
+    assert _by_day(runs, 480) == [{"day": "2026-12-16", "succeeded": 0, "other": 1}, {"day": "2026-12-17", "succeeded": 1, "other": 0}]
+    assert _by_day(runs, -660) == [{"day": "2026-12-15", "succeeded": 0, "other": 1}, {"day": "2026-12-16", "succeeded": 1, "other": 0}]

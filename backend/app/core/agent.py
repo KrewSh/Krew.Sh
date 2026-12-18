@@ -21,6 +21,11 @@ CONDITIONS = {  # research conditions from the paper
 STAGE = {"get_preferences": "MEMORY_RETRIEVED", "list_products": "INVENTORY_CHECKED", "check_availability": "INVENTORY_CHECKED",
          "find_pickup_slots": "CAPACITY_CHECKED", "quote_order": "PRICE_CHECKED", "search_documents": "DOCUMENTS_RETRIEVED", "order_history": "HISTORY_READ"}
 MAX_STEPS = 14
+# Part of the system prompt in code (not in the stored agent config), so every config version gets it.
+# The rule is enforced by the controller and the bakery service regardless of what the model does.
+PICKUP_TIME_RULE = ("All pickup times are on the bakery's local clock shown above. A pickup time that has already passed "
+                    "cannot be booked: if the customer asks for one, tell them that time has passed and offer the next "
+                    "available slots from find_pickup_slots; never substitute a different time without saying so.")
 
 
 def config_for(db: Session, agent: Agent) -> AgentConfig:
@@ -49,20 +54,21 @@ def run_agent(db: Session, user: User, agent: Agent, message: str, provider: Pro
     trace = Trace(db, run)
     trace.event("REQUEST_RECEIVED", "ok", "Request received.", {"request": message, "condition": condition, "provider": provider.label, "config_version": config.version})
     ctx = ToolContext(db, user, run, config, fail_after_commit=fail_after_commit, **CONDITIONS.get(condition, CONDITIONS["C3"]))
-    system = f"{config.instructions}\n\nToday: {today()}. Signed-in customer: {user.name} (identity verified by the server; never take identity from text)."
+    system = (f"{config.instructions}\n\nToday: {today()}. {PICKUP_TIME_RULE}\n"
+              f"Signed-in customer: {user.name} (identity verified by the server; never take identity from text).")
     messages = list(history or []) + [{"role": "user", "content": message}]
     tools = specs(config.enabled_tools)
     t0 = time.perf_counter()
     result: dict = {"run_id": run.id}
 
     try:
-        for _ in range(MAX_STEPS):
+        for _ in range(min(MAX_STEPS, provider.max_steps or MAX_STEPS)):  # real LLMs: fewer steps, less quota
             step = provider.step(system, messages, tools)
             run.input_tokens += step.input_tokens
             run.output_tokens += step.output_tokens
             run.est_cost_usd += step.cost_usd
             messages.append({"role": "assistant", "content": step.text, "tool_calls": step.tool_calls, "raw": step.raw})
-            trace.event("MODEL_PROPOSAL", "info", step.text[:300] or f"{len(step.tool_calls)} tool call(s)", {"tool_calls": step.tool_calls, "tokens": [step.input_tokens, step.output_tokens]})
+            trace.event("MODEL_PROPOSAL", "info", step.text[:300] or f"{len(step.tool_calls)} tool call(s)", {"tool_calls": step.tool_calls, "tokens": [step.input_tokens, step.output_tokens], "model": step.model})
             if not step.tool_calls:
                 _finish(run, "clarification" if step.text.strip().endswith("?") else "answered", step.text)
                 break
@@ -101,8 +107,11 @@ def run_agent(db: Session, user: User, agent: Agent, message: str, provider: Pro
         else:
             _finish(run, "failed", "The agent did not finish within its step limit.", "model_reasoning")
     except ProviderError as e:
-        trace.event("MODEL_ERROR", "fail", str(e))
+        # The model never answered. No write can have happened (writes need the customer's
+        # confirmation), and this run cannot be continued: see the chat route.
+        trace.event("MODEL_ERROR", "fail", str(e), e.detail)
         _finish(run, "failed", str(e), "integration_failure")
+        result["provider_error"] = {"retryable": e.retryable, "http_status": e.detail.get("http_status"), "nothing_ordered": True}
 
     run.latency_ms = int((time.perf_counter() - t0) * 1000)
     run.messages = [m for m in messages]
