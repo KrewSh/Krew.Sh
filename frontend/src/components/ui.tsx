@@ -8,20 +8,20 @@ export const cn = (...a: Parameters<typeof clsx>) => twMerge(clsx(...a));
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "gold";
 const variants: Record<Variant, string> = {
-  primary: "bg-brand-700 text-vanilla shadow-sm hover:bg-brand-800",
+  primary: "bg-brand-700 text-vanilla shadow-sm shadow-brand-900/20 hover:bg-brand-800",
   secondary: "border border-zinc-300 bg-vanilla text-zinc-800 hover:border-crust-400 hover:bg-crust-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800",
   ghost: "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800",
   danger: "bg-red-600 text-vanilla shadow-sm hover:bg-red-700",
-  // bakery brown: for the one main call to action on a page
-  gold: "bg-crust-500 text-vanilla shadow-sm hover:bg-crust-600",
+  // kept for existing call sites: the main call to action now uses the single brand accent
+  gold: "bg-brand-700 text-vanilla shadow-sm shadow-brand-900/20 hover:bg-brand-800",
 };
 
 export function Button({ variant = "primary", size = "md", loading, className, children, disabled, ...p }: ComponentProps<"button"> & { variant?: Variant; size?: "sm" | "md"; loading?: boolean }) {
   return (
     <button
-      className={cn("inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust-400 disabled:pointer-events-none disabled:opacity-45",
+      className={cn("inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-[color,background-color,border-color,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-45",
         size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm", variants[variant], className)}
-      disabled={disabled || loading} {...p}>
+      data-variant={variant} disabled={disabled || loading} {...p}>
       {loading && <Loader2 className="size-4 animate-spin" />}
       {children}
     </button>
@@ -29,7 +29,7 @@ export function Button({ variant = "primary", size = "md", loading, className, c
 }
 
 export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("paper min-w-0 rounded-lg border border-crumb bg-vanilla dark:border-zinc-800 dark:bg-zinc-900", className)} {...p} />;
+  return <div className={cn("paper min-w-0 rounded-xl border border-crumb bg-vanilla dark:border-zinc-800 dark:bg-zinc-900", className)} {...p} />;
 }
 
 /** Card heading: serif title over a hairline rule. `icon` is accepted for compatibility but kept quiet. */
@@ -95,12 +95,14 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
   return <div className="flex items-center gap-2 p-8 text-sm text-zinc-500"><Loader2 className="size-4 animate-spin text-crust-500" />{label}…</div>;
 }
 
-export function Empty({ title, children, art }: { icon?: ReactNode; title: string; children?: ReactNode; art?: ReactNode }) {
+/** Compact empty state: an icon in a soft tile, a short title and one line of guidance, optionally an action. */
+export function Empty({ title, children, art, icon, action }: { icon?: ReactNode; title: string; children?: ReactNode; art?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center px-6 py-10 text-center">
-      {art}
-      <p className="font-display text-base italic text-zinc-700 dark:text-zinc-300">{title}</p>
-      {children && <div className="mt-1 max-w-sm text-sm text-zinc-500">{children}</div>}
+    <div className="flex flex-col items-center px-6 py-8 text-center">
+      {art ?? (icon && <div className="mb-3 grid size-10 place-items-center rounded-full bg-beige text-crust-500 dark:bg-zinc-800 dark:text-crust-200">{icon}</div>)}
+      <p className="font-display text-base font-medium text-zinc-800 dark:text-zinc-200">{title}</p>
+      {children && <div className="mt-1 max-w-xs text-[13px] leading-relaxed text-zinc-500">{children}</div>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
@@ -169,7 +171,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readon
     <div role="tablist" className="mb-6 flex flex-wrap gap-x-6 gap-y-1 border-b border-zinc-300 dark:border-zinc-700">
       {tabs.map((t) => (
         <button key={t} role="tab" aria-selected={value === t} onClick={() => onChange(t)}
-          className={cn("-mb-px border-b-2 pb-2.5 pt-1 text-sm transition-colors", value === t ? "border-red-600 font-medium text-zinc-900 dark:text-zinc-50" : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-800 dark:hover:text-zinc-200")}>
+          className={cn("-mb-px border-b-2 pb-2.5 pt-1 text-sm transition-colors", value === t ? "border-brand-700 font-medium text-zinc-900 dark:border-brand-300 dark:text-zinc-50" : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-800 dark:hover:text-zinc-200")}>
           {t}
         </button>
       ))}
@@ -237,7 +239,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       {pending && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/35 p-4" onMouseDown={(e) => e.target === e.currentTarget && close(false)}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="paper w-full max-w-md overflow-hidden rounded-lg border border-zinc-300 bg-vanilla dark:border-zinc-700 dark:bg-zinc-900">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="raised w-full max-w-md overflow-hidden rounded-xl border border-zinc-300 bg-vanilla dark:border-zinc-700 dark:bg-zinc-900">
             <div className="px-6 pb-4 pt-6">
               <h2 id="confirm-title" className="font-display text-xl font-medium">{pending.title}</h2>
               {pending.body && <div className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">{pending.body}</div>}
