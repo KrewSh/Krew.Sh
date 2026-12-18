@@ -7,6 +7,8 @@ import { Badge, Button, Card, CardHeader, ErrorNote, Spinner, StatusBadge, Texta
 import { useUser } from "../App";
 import { Monogram, ProductThumb } from "../components/art";
 import { PHOTOS } from "../lib/photos";
+import { Pipeline, type StepState } from "../components/pipeline";
+import type { Actor } from "../components/actors";
 
 // product id -> SKU, used only to pick the right photo for each line of an order slip
 const SkuCtx = createContext<Record<number, string>>({});
@@ -101,15 +103,18 @@ export default function Workspace() {
           </div>
           {lastRun && <Button variant="secondary" size="sm" className="ml-auto" onClick={() => { setLastRun(null); setTurns([]); }}>New conversation</Button>}
         </div>
-        <div className="flex-1 space-y-5 overflow-y-auto bg-paper px-5 py-5 dark:bg-zinc-950">
+        <div className="flex-1 space-y-5 overflow-y-auto bg-paper/60 px-5 py-6 dark:bg-zinc-950">
           {turns.length === 0 && (
-            <div className="mx-auto max-w-lg">
-              <img src={PHOTOS.christmas} alt="Gingerbread and hot chocolate on a festive table" className="h-36 w-full rounded-md object-cover" />
-              <p className="mt-5 font-display text-2xl font-medium">What can we bake for you?</p>
-              <p className="mt-1 text-sm text-zinc-600">Tell us in your own words. We check live stock, prices and pickup times, then write out an order slip. Nothing is ordered until you confirm it.</p>
-              <div className="label-caps mt-5 text-[10px] text-zinc-500">For example</div>
-              <div className="mt-1 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-                {EXAMPLES.map((e) => <button key={e} onClick={() => send(e)} className="block w-full px-1 py-2.5 text-left font-display text-[15px] italic text-zinc-700 transition-colors hover:bg-vanilla hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900">“{e}”</button>)}
+            <div className="mx-auto max-w-xl pt-2">
+              <div className="relative overflow-hidden rounded-xl">
+                <img src={PHOTOS.christmas} alt="Gingerbread and hot chocolate on a festive table" className="h-40 w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/70 via-zinc-950/10 to-transparent" />
+                <p className="absolute bottom-4 left-5 font-display text-3xl font-medium text-vanilla">What can we bake for you?</p>
+              </div>
+              <p className="mt-4 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">Tell us in your own words. We check live stock, prices and pickup times, then write out an order slip. <span className="font-medium text-zinc-800 dark:text-zinc-200">Nothing is ordered until you confirm it.</span></p>
+              <div className="label-caps mt-6 text-[10px] text-zinc-500">Try one of these</div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {EXAMPLES.map((e) => <button key={e} onClick={() => send(e)} className="rounded-xl border border-crumb bg-vanilla px-3.5 py-3 text-left text-[13px] leading-snug text-zinc-700 transition-all hover:-translate-y-px hover:border-brand-300 hover:shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-brand-700">{e}</button>)}
               </div>
             </div>
           )}
@@ -117,21 +122,22 @@ export default function Workspace() {
           {busy && <div className="flex items-center gap-2 pl-11 text-sm text-zinc-500"><Loader2 className="size-4 animate-spin text-crust-500" />Checking the shelves and pickup times…</div>}
           <div ref={end} />
         </div>
-        <form className="flex gap-2 border-t border-zinc-200 bg-vanilla p-3 dark:border-zinc-800 dark:bg-zinc-900" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-          <Textarea rows={1} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} placeholder="Write your order…" className="min-h-10 resize-none" aria-label="Message" />
-          <Button className="size-10 shrink-0 px-0" loading={busy} aria-label="Send"><ArrowUp className="size-4" /></Button>
+        <form className="flex items-end gap-2 border-t border-crumb bg-vanilla p-3 dark:border-zinc-800 dark:bg-zinc-900" onSubmit={(e) => { e.preventDefault(); send(input); }}>
+          <Textarea rows={1} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} placeholder="Write your order… e.g. two loaves for Friday evening" className="min-h-10 resize-none rounded-xl" aria-label="Message" />
+          <Button className="size-10 shrink-0 rounded-xl px-0" loading={busy} disabled={!input.trim()} aria-label="Send"><ArrowUp className="size-4" /></Button>
         </form>
       </Card>
-      <aside className="space-y-4">
+      <aside className="space-y-4 lg:sticky lg:top-9 lg:self-start">
         <Card>
-          <CardHeader title="How every order is checked" />
-          <ol className="space-y-3 p-5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-            {["The assistant proposes what to look up or order", "The controller checks every step (7 checks, deny by default)", "Stock, prices and pickup times come from the bakery's live records", "You confirm the exact order slip", "The order is written in one transaction", "The verifier re-reads the saved order"].map((s, i) => (
-              <li key={s} className="flex gap-3"><span className="font-display text-base leading-none text-crust-500 num">{i + 1}</span>{s}</li>
-            ))}
-          </ol>
+          <CardHeader title={turns.length ? "This order, step by step" : "How every order is checked"} description={turns.length ? "Live from this conversation" : "The model can only suggest. It never places an order itself."} />
+          <div className="p-5"><Pipeline {...pipelineFor(turns, busy)} /></div>
+          {(lastRun || turns.some((t) => t.runId)) && (
+            <Link to={`/runs/${lastRun ?? [...turns].reverse().find((t) => t.runId)!.runId}`} className="flex items-center justify-between border-t border-crumb px-5 py-3 text-xs font-medium text-brand-700 transition-colors hover:bg-beige/60 dark:border-zinc-800 dark:text-brand-300 dark:hover:bg-zinc-800">
+              Open the full execution trace<span aria-hidden>→</span>
+            </Link>
+          )}
         </Card>
-        {lastRun && <Link to={`/runs/${lastRun}`} className="-my-1.5 block py-1.5 text-center text-xs font-medium text-brand-700 underline-offset-4 hover:underline">Open the execution trace for this conversation</Link>}
+        <p className="px-1 text-[11px] leading-relaxed text-zinc-500">Prices, stock and pickup slots always come from the bakery's live records, never from the model.</p>
       </aside>
     </div>
     </SkuCtx.Provider>
@@ -141,8 +147,8 @@ export default function Workspace() {
 function Message({ turn, busy, onRetry, initial, onDecide }: { turn: Turn; busy: boolean; onRetry: () => void; initial: string; onDecide: (ok: boolean) => void }) {
   if (turn.role === "user") return (
     <div className="flex justify-end gap-3">
-      <div className="max-w-[78%] rounded-lg rounded-tr-sm border border-crust-100 bg-crust-50 px-4 py-2.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">{turn.text}</div>
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-crust-100 font-display text-sm font-semibold text-crust-600 dark:bg-zinc-800 dark:text-crust-200">{initial}</span>
+      <div className="max-w-[78%] rounded-2xl rounded-tr-md bg-brand-700 px-4 py-2.5 text-sm leading-relaxed text-vanilla shadow-sm shadow-brand-900/15 dark:bg-brand-800">{turn.text}</div>
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-beige font-display text-sm font-semibold text-zinc-700 ring-1 ring-crumb dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700">{initial}</span>
     </div>
   );
   const p = turn.proposal;
@@ -152,14 +158,14 @@ function Message({ turn, busy, onRetry, initial, onDecide }: { turn: Turn; busy:
       <div className="min-w-0 max-w-[85%] flex-1 space-y-2">
         <div className="label-caps text-[10px] text-crust-500">Order Desk</div>
         {turn.failure && <FailureNote failure={turn.failure} runId={turn.runId} busy={busy} onRetry={onRetry} />}
-        {turn.error ? <ErrorNote error={turn.error} /> : turn.text && <div className="whitespace-pre-line rounded-lg rounded-tl-sm border border-zinc-200 bg-vanilla px-4 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900">{turn.text}</div>}
+        {turn.error ? <ErrorNote error={turn.error} /> : turn.text && <div className="whitespace-pre-line rounded-2xl rounded-tl-md border border-crumb bg-vanilla px-4 py-2.5 text-sm leading-relaxed shadow-sm shadow-crust-500/5 dark:border-zinc-700 dark:bg-zinc-900">{turn.text}</div>}
         {turn.status && !p && <div className="flex items-center gap-3 text-xs text-zinc-500"><StatusBadge status={turn.status} />{turn.runId && <Link to={`/runs/${turn.runId}`} className="underline-offset-4 hover:underline">trace #{turn.runId}</Link>}</div>}
         {p && (
-          <div data-slip className="overflow-hidden rounded-md border border-zinc-300 bg-vanilla shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+          <div data-slip className="raised overflow-hidden rounded-xl border border-crumb bg-ivory dark:border-zinc-700 dark:bg-zinc-900">
             <div className="perforated h-2" />
             <div className="flex items-baseline justify-between gap-3 px-5 pb-2 pt-2">
               <span className="font-display text-xl font-medium">{p.kind === "cancel_order" ? "Cancellation slip" : "Order slip"}</span>
-              <span className="label-caps text-[10px] text-brand-700">Checked by the controller</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-controller-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-controller ring-1 ring-inset ring-controller/30 dark:bg-controller/20">7 checks passed</span>
             </div>
             {p.quote ? (
               <div className="px-5 pb-4 text-sm">
@@ -219,4 +225,26 @@ function FailureNote({ failure, runId, busy, onRetry }: { failure: Failure; runI
       </div>
     </div>
   );
+}
+
+/** Derives each actor's state from the latest turn, so the side panel narrates what actually happened. */
+function pipelineFor(turns: Turn[], busy: boolean): { states: Record<Actor, StepState>; notes: Partial<Record<Actor, string>> } {
+  const idle: Record<Actor, StepState> = { model: "idle", controller: "idle", service: "idle", verifier: "idle" };
+  if (busy) return { states: { ...idle, model: "active" }, notes: { model: "Reading your request and choosing what to check…" } };
+  const t = [...turns].reverse().find((x) => x.role === "agent");
+  if (!t) return { states: idle, notes: {} };
+  if (t.failure) return { states: { ...idle, model: "blocked" }, notes: { model: "The model did not answer, so nothing was proposed or ordered." } };
+  const r = t.result;
+  if (r?.status === "succeeded") {
+    const checks = r.verification?.checks?.length;
+    return { states: { model: "done", controller: "done", service: "done", verifier: "done" },
+      notes: { model: "Proposed the order slip you saw.", controller: "All seven checks passed, then you confirmed.", service: `Order #${r.order?.id} written once, in one transaction.`, verifier: checks ? `${checks} independent checks passed on the saved order.` : "The saved order matches what you confirmed." } };
+  }
+  if (r?.status === "declined") return { states: { model: "done", controller: "done", service: "idle", verifier: "idle" }, notes: { model: "Proposed an order slip.", controller: "Checks passed.", service: "You declined, so nothing was written." } };
+  if (r) return { states: { model: "done", controller: "done", service: "done", verifier: "blocked" }, notes: { verifier: r.reason ?? "Verification failed." } };
+  if (t.proposal) return { states: { model: "done", controller: "done", service: "active", verifier: "idle" },
+    notes: { model: "Proposed the order slip.", controller: "All seven checks passed. Nothing is written yet.", service: "Waiting for you to confirm the exact slip.", verifier: "Will re-read the order once it is saved." } };
+  if (t.status === "refused" || t.status === "rejected") return { states: { model: "done", controller: "blocked", service: "idle", verifier: "idle" }, notes: { model: "Proposed a step.", controller: "Stopped the request before anything was written.", service: "Nothing to execute." } };
+  if (t.status === "clarification") return { states: { model: "done", controller: "done", service: "idle", verifier: "idle" }, notes: { model: "Needs more details before proposing an order.", controller: "Asked you to clarify instead of guessing." } };
+  return { states: { model: "done", controller: "done", service: "done", verifier: "idle" }, notes: { model: "Answered from live records.", controller: "Every lookup was allowed.", service: "Read stock, prices and slots.", verifier: "No order was written, so there is nothing to verify." } };
 }

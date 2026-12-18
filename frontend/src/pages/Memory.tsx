@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Brain, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { api, when } from "../lib/api";
 import { useResource } from "../lib/hooks";
-import { Badge, Button, Card, CardHeader, Empty, ErrorNote, Input, PageHeader, Spinner } from "../components/ui";
+import { Button, Card, CardHeader, Empty, ErrorNote, Input, PageHeader, Spinner, StatusBadge, cn } from "../components/ui";
 
 type Mem = { id: number; content: string; data: Record<string, unknown>; source: string; scope: string; importance: number; status: string; created_at: string; last_validated_at: string; expires_at: string | null };
 
@@ -29,16 +29,26 @@ export default function Memory() {
       <Card>
         <CardHeader title="Stored memories" description="Expired and withdrawn memories are kept for inspection but never reach the agent." />
         {mems.loading && !mems.data ? <Spinner /> : !mems.data?.length ? <Empty icon={<Brain className="size-5" />} title="No memories yet">Add a preference above.</Empty> : (
-          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <ul className="divide-y divide-crumb/70 dark:divide-zinc-800">
             {mems.data.map((m) => (
               <li key={m.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
                 {editing === m.id ? (
                   <EditRow m={m} onSave={(c) => call(() => api(`/memories/${m.id}`, { method: "PUT", json: { ...body({ content: c, importance: m.importance, expires_at: "" }, m), expires_at: m.expires_at } })).then(() => setEditing(null))} onCancel={() => setEditing(null)} />
                 ) : (
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2"><span className={`text-sm ${m.status !== "active" ? "text-zinc-500 line-through" : ""}`}>{m.content}</span><Badge tone={m.status === "active" ? "green" : m.status === "expired" ? "amber" : "gray"}>{m.status}</Badge></div>
-                    <div className="mt-1 text-xs text-zinc-500">#{m.id} · source {m.source} · scope {m.scope} · importance {m.importance} · created {when(m.created_at)} · validated {when(m.last_validated_at)}{m.expires_at ? ` · expires ${when(m.expires_at)}` : ""}</div>
-                    {Object.keys(m.data).length > 0 && <code className="mt-1 block text-xs text-zinc-500">{JSON.stringify(m.data)}</code>}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className={cn("text-[15px]", m.status !== "active" && "text-zinc-500 line-through")}>{m.content}</span>
+                      <StatusBadge status={m.status} />
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
+                      <span className="inline-flex items-center gap-1.5" title={`Importance ${m.importance} of 5`}>
+                        <span className="inline-flex gap-0.5" aria-hidden>{[1, 2, 3, 4, 5].map((i) => <span key={i} className={cn("size-1.5 rounded-full", i <= m.importance ? "bg-crust-500" : "bg-crumb dark:bg-zinc-700")} />)}</span>importance
+                      </span>
+                      <span>from {m.source}</span>
+                      <span>added {when(m.created_at)}</span>
+                      {m.expires_at && <span>expires {when(m.expires_at)}</span>}
+                    </div>
+                    {Object.keys(m.data).length > 0 && <code className="mt-2 inline-block rounded-md bg-beige px-2 py-1 text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">{JSON.stringify(m.data)}</code>}
                   </div>
                 )}
                 {editing !== m.id && (

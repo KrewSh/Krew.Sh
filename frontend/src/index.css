@@ -73,15 +73,26 @@
   --color-crust-600: #633c21;
   --color-crust-700: #4c2e19;
 
-  /* Light-theme surfaces only (dark mode keeps its own zinc surfaces): warm ivory page, oat sidebar,
-     cream cards with a crumb-coloured border, beige table heads, ivory inputs and cocoa body text. */
-  --color-paper: #f4ead9;
-  --color-oat: #ede0c8;
-  --color-vanilla: #fbf4e6;
-  --color-beige: #efe2ca;
-  --color-ivory: #fffaf0;
-  --color-crumb: #e2cfaf;
-  --color-cocoa: #3b2a1f;
+  /* Light-theme surfaces, three layers: paper page < oat sidebar < ivory cards. Cards sit visibly above
+     the page (lighter fill, crisp border, tinted shadow) instead of beige on beige. */
+  --color-paper: #f6f0e4;
+  --color-oat: #efe5d3;
+  --color-vanilla: #fffcf6;
+  --color-beige: #f5ecdc;
+  --color-ivory: #fffdf9;
+  --color-crumb: #e7dac3;
+  --color-cocoa: #33251b;
+
+  /* The four actors of the Fovea principle, used everywhere a step is attributed to one of them:
+     model proposes · controller authorises · service executes · verifier confirms. Muted, earthy, distinct. */
+  --color-model: #5b6a94;
+  --color-model-soft: #e9ecf5;
+  --color-controller: #a8722c;
+  --color-controller-soft: #f8eedc;
+  --color-service: #36533a;
+  --color-service-soft: #e5ede3;
+  --color-verifier: #2c6e6a;
+  --color-verifier-soft: #e0efed;
 }
 
 html { -webkit-font-smoothing: antialiased; }
@@ -94,12 +105,15 @@ body { @apply bg-paper text-cocoa dark:bg-zinc-950 dark:text-zinc-100; }
 /* Small-caps style label used for eyebrows, table headings and section labels. */
 .label-caps { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 
-/* Paper cards: a fine warm border and a soft, natural shadow (warm brown, never grey). */
-.paper { box-shadow: 0 1px 0 rgba(255, 252, 245, .7) inset, 0 1px 2px rgba(92, 62, 35, .07), 0 8px 20px -12px rgba(92, 62, 35, .22); }
-.dark .paper { box-shadow: none; }
+/* Paper cards: a fine warm border and a soft, layered shadow tinted with the crust colour (never grey). */
+.paper { box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 1px 2px rgba(92, 62, 35, .05), 0 2px 6px -2px rgba(92, 62, 35, .06), 0 12px 28px -16px rgba(92, 62, 35, .18); }
+.dark .paper { box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset; }
+/* Raised: for the one element on a page that should float (order slip, dialogs). */
+.raised { box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 2px 4px rgba(92, 62, 35, .06), 0 18px 40px -18px rgba(92, 62, 35, .32); }
+.dark .raised { box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .6); }
 
-/* Thin cranberry, green and honey ribbon line, used once per page header. */
-.ribbon { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--color-red-600) 0 33%, transparent 33% 35%, var(--color-brand-700) 35% 67%, transparent 67% 69%, var(--color-amber-400) 69% 100%); }
+/* Page-header rule: the four actor colours in order, the product's signature, used once per page. */
+.ribbon { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--color-model) 0 24%, transparent 24% 25.5%, var(--color-controller) 25.5% 49.5%, transparent 49.5% 51%, var(--color-service) 51% 75%, transparent 75% 76.5%, var(--color-verifier) 76.5% 100%); }
 
 /* Perforated top edge of the Order Desk's order slip. */
 .perforated { background-image: radial-gradient(circle at 6px 0, var(--color-paper) 4px, transparent 4.5px); background-size: 12px 8px; background-repeat: repeat-x; }
@@ -110,6 +124,18 @@ body { @apply bg-paper text-cocoa dark:bg-zinc-950 dark:text-zinc-100; }
 .dark .text-zinc-600, .dark .text-zinc-500 { color: var(--color-zinc-400); }
 .dark .text-red-500, .dark .text-red-600 { color: var(--color-red-300); }
 .dark .text-crust-500, .dark .text-crust-600 { color: var(--color-crust-200); }
+
+/* Focus: one consistent, visible ring for every interactive element. */
+:where(a, button, [role="tab"], summary):focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
+
+/* Subtle paper grain on the page background: breaks the flat fill without adding colour. */
+body { background-image: radial-gradient(rgba(92, 62, 35, .035) 1px, transparent 1px); background-size: 3px 3px; }
+.dark body, body:where(.dark *) { background-image: none; }
+
+/* Live step indicator for the pipeline. */
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 currentColor; } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pulse-ring { animation: none; } }
 
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .25s ease-out both; }

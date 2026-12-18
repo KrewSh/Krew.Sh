@@ -4,7 +4,8 @@ import type { SVGProps } from "react";
 import { productPhoto } from "../lib/photos";
 
 /** Square product photo for tables, lists and the order slip. */
-export function ProductThumb({ sku, category, name, size = "md" }: { sku?: string; category?: string; name?: string; size?: "sm" | "md" | "lg" }) {
+export function ProductThumb({ sku, category, name, size = "md" }: { sku?: string; category?: string; name?: string; size?: "sm" | "md" | "lg" | "fill" }) {
+  if (size === "fill") return <img src={productPhoto(sku, category)} alt={name ?? ""} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />;
   const box = size === "sm" ? "size-9" : size === "lg" ? "size-16" : "size-12";
   return <img src={productPhoto(sku, category)} alt={name ?? ""} loading="lazy" className={`${box} shrink-0 rounded-md object-cover ring-1 ring-zinc-200 dark:ring-zinc-700`} />;
 }

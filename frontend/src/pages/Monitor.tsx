@@ -1,5 +1,7 @@
 import { Link, useParams } from "react-router-dom";
-import { Activity, ArrowDown, ChevronLeft } from "lucide-react";
+import { Activity, ChevronDown, ChevronLeft, User as UserIcon } from "lucide-react";
+import { ActorTag } from "../components/pipeline";
+import { ACTORS, ACTOR_ORDER, type Actor } from "../components/actors";
 import { when } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { Badge, Card, CardHeader, Empty, ErrorNote, PageHeader, Spinner, StatusBadge, Table, Td, cn } from "../components/ui";
@@ -46,31 +48,60 @@ const STAGE_LABEL: Record<string, string> = {
   CONFIRMATION_REJECTED: "Confirmation rejected", TOOL_ALLOWED: "Tool allowed", CLARIFICATION: "Clarification", ORDER_CANCELLED: "Order cancelled",
 };
 
+// Who is responsible for each stage: the four actors of the principle, or the person ("you").
+const STAGE_ACTOR: Record<string, Actor | "person"> = {
+  REQUEST_RECEIVED: "person", CUSTOMER_CONFIRMED: "person", CUSTOMER_DECLINED: "person",
+  MODEL_PROPOSAL: "model", MODEL_ERROR: "model", CLARIFICATION: "model",
+  ACTION_PROPOSED: "controller", POLICY_VALIDATION_PASSED: "controller", POLICY_REJECTED: "controller", AWAITING_CONFIRMATION: "controller",
+  CONFIRMATION_REJECTED: "controller", TOOL_ALLOWED: "controller", EXECUTION_STOPPED: "controller", RUN_FINISHED: "controller",
+  MEMORY_RETRIEVED: "service", INVENTORY_CHECKED: "service", CAPACITY_CHECKED: "service", PRICE_CHECKED: "service", DOCUMENTS_RETRIEVED: "service",
+  ORDER_CREATED: "service", ORDER_EXISTING: "service", ORDER_FAILED: "service", ORDER_CANCELLED: "service", TIMEOUT: "service", RECONCILED: "service", RETRY: "service",
+  VERIFICATION_PASSED: "verifier", VERIFICATION_FAILED: "verifier",
+};
+
+function StageNode({ who, status }: { who: Actor | "person"; status: string }) {
+  if (who === "person") return <span className="relative z-10 grid size-7 shrink-0 place-items-center rounded-full bg-beige text-zinc-600 ring-1 ring-inset ring-crumb dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"><UserIcon className="size-3.5" /></span>;
+  const a = ACTORS[who];
+  return <span className={cn("relative z-10 grid size-7 shrink-0 place-items-center rounded-full ring-1 ring-inset", status === "fail" ? "bg-red-50 text-red-600 ring-red-200 dark:bg-red-950/50" : cn(a.bg, a.text, a.ring))}><a.icon className="size-3.5" /></span>;
+}
+
 function RunDetail({ id }: { id: string }) {
   const r = useResource<any>(`/runs/${id}`);
   if (r.loading && !r.data) return <Spinner />;
   if (!r.data) return <ErrorNote error={r.error} />;
   const d = r.data;
+  const events = d.events.filter((e: any) => e.stage !== "TOOL_ALLOWED");
   return (
     <>
       <Link to="/runs" className="-mx-1 -mt-1.5 mb-1.5 inline-flex items-center gap-1 px-1 py-1.5 text-xs text-zinc-500 hover:text-zinc-900"><ChevronLeft className="size-3.5" />All runs</Link>
       <PageHeader eyebrow="Execution trace" title={`Run #${d.id}`} description={d.request} action={<StatusBadge status={d.status} />} />
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Card className="min-w-0">
-          <CardHeader title="Execution timeline" description="Each stage shows the data it actually saw. Rejections show the exact reason." />
-          <ol className="p-5">
-            {d.events.filter((e: any) => e.stage !== "TOOL_ALLOWED").map((e: any, i: number, all: any[]) => (
-              <li key={e.seq}>
-                <details className={cn("group rounded-lg border px-3 py-2", e.status === "fail" ? "border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/30" : e.status === "ok" ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-900 dark:bg-emerald-950/20" : "border-zinc-200 dark:border-zinc-800")}>
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-                    <span className="text-xs font-semibold uppercase tracking-wide">{STAGE_LABEL[e.stage] ?? e.stage}</span>
-                    <span className="truncate text-xs text-zinc-500">{e.message}</span>
-                  </summary>
-                  <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-200">{JSON.stringify(e.data, null, 2)}</pre>
-                </details>
-                {i < all.length - 1 && <ArrowDown className="mx-auto my-1 size-3.5 text-zinc-300" />}
-              </li>
-            ))}
+          <CardHeader title="Execution timeline" description="Every stage, attributed to the actor responsible. Open a stage to see the exact data it saw." />
+          <div className="flex flex-wrap gap-2 border-b border-crumb px-5 py-3 dark:border-zinc-800">
+            {ACTOR_ORDER.map((a) => {
+              const n = events.filter((e: any) => STAGE_ACTOR[e.stage] === a).length;
+              return <span key={a} className={cn("inline-flex items-center gap-1.5 text-xs", n ? "text-zinc-700 dark:text-zinc-300" : "text-zinc-400")}><span className={cn("size-2 rounded-full", ACTORS[a].dot, !n && "opacity-30")} />{ACTORS[a].label}<span className="num font-semibold">{n}</span></span>;
+            })}
+          </div>
+          <ol className="relative px-5 py-4">
+            <span aria-hidden className="absolute bottom-6 left-[33px] top-6 w-px bg-crumb dark:bg-zinc-700" />
+            {events.map((e: any) => {
+              const who = STAGE_ACTOR[e.stage] ?? "controller";
+              return (
+                <li key={e.seq} className="relative flex gap-3 py-1.5">
+                  <StageNode who={who} status={e.status} />
+                  <details className={cn("group min-w-0 flex-1 rounded-lg border px-3 py-2 transition-colors open:bg-ivory", e.status === "fail" ? "border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/30" : "border-transparent hover:border-crumb hover:bg-ivory dark:hover:border-zinc-800 dark:hover:bg-zinc-900")}>
+                    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className={cn("text-sm font-medium", e.status === "fail" ? "text-red-700 dark:text-red-300" : "text-zinc-900 dark:text-zinc-100")}>{STAGE_LABEL[e.stage] ?? e.stage}</span>
+                      {who !== "person" ? <ActorTag actor={who} /> : <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">You</span>}
+                      <span className="ml-auto flex min-w-0 items-center gap-2 text-xs text-zinc-500"><span className="truncate">{e.message}</span><ChevronDown className="size-3.5 shrink-0 transition-transform group-open:rotate-180" /></span>
+                    </summary>
+                    <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-200">{JSON.stringify(e.data, null, 2)}</pre>
+                  </details>
+                </li>
+              );
+            })}
           </ol>
         </Card>
         <div className="min-w-0 space-y-6">
@@ -84,11 +115,11 @@ function RunDetail({ id }: { id: string }) {
             </dl>
           </Card>
           <Card>
-            <CardHeader title="Tool calls" description="Every call passed through the controller." />
+            <CardHeader title="Tool calls" description="Every call the model proposed, with the controller's decision." action={<ActorTag actor="controller" />} />
             <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {d.tool_calls.map((c: any) => (
                 <li key={c.seq} className="px-5 py-3 text-xs">
-                  <div className="flex items-center justify-between"><span className="font-mono font-medium">{c.tool}</span><Badge tone={c.decision === "allow" ? "green" : c.decision === "confirm" ? "blue" : "red"}>{c.decision}</Badge></div>
+                  <div className="flex items-center justify-between"><span className="font-mono font-medium">{c.tool}</span><Badge tone={c.decision === "allow" ? "green" : c.decision === "confirm" ? "amber" : "red"}>{c.decision}</Badge></div>
                   {c.reason && <div className="mt-1 text-zinc-500">{c.reason}</div>}
                   <code className="mt-1 block truncate text-zinc-500">{JSON.stringify(c.args)}</code>
                 </li>

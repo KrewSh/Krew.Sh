@@ -4,9 +4,11 @@ import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recha
 import { inr, pct, slotDay as day, slotTime as time, when } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { isStaff, useUser } from "../App";
-import { Button, Card, CardHeader, Empty, ErrorNote, Meter, Spinner, Stat, StatusBadge, Table, Td } from "../components/ui";
+import { Button, Card, CardHeader, Empty, ErrorNote, Meter, Spinner, Stat, StatusBadge, Table, Td, cn } from "../components/ui";
 import { ProductThumb, Sprig } from "../components/art";
 import { PHOTOS } from "../lib/photos";
+import { ACTORS, ACTOR_ORDER } from "../components/actors";
+import { CalendarClock, ShoppingBasket } from "lucide-react";
 
 type Stats = { total_runs: number; successful_runs: number; failed_runs: number; policy_rejections: number; success_rate: number | null; avg_latency_ms: number | null; est_cost_usd: number; orders: number; by_day: { day: string; succeeded: number; other: number }[] };
 type Order = { id: number; status: string; total_cents: number; created_at: string; slot: { starts_at: string; ends_at: string } | null; items: { name: string; quantity: number }[]; customer?: string };
@@ -26,27 +28,39 @@ export default function Overview() {
   return isStaff(user) ? <StaffDashboard /> : <CustomerDashboard />;
 }
 
-/** Slim day header and a short photo band: the page's only decoration. */
+/** Day hero: the greeting and actions sit on the photo itself, legible over a left-to-right shade. */
 function DayHeader({ title, summary, actions }: { title: string; summary: React.ReactNode; actions: React.ReactNode }) {
   const [today] = useState(() => new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }));
   return (
-    <>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="label-caps text-crust-500">{today}</div>
-          <h1 className="mt-1 font-display text-4xl font-medium tracking-tight">{title}</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-zinc-600">{summary}</p>
+    <header className="relative mb-6 overflow-hidden rounded-2xl bg-zinc-900">
+      <img src={PHOTOS.loaves} alt="" className="absolute inset-0 size-full object-cover object-[center_40%] opacity-90" />
+      <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/90 via-zinc-950/60 to-zinc-950/5" />
+      <div className="relative flex min-h-[220px] flex-col justify-end gap-5 p-6 md:p-8">
+        <div className="max-w-xl">
+          <div className="label-caps flex items-center gap-2 text-crust-200"><Sprig className="h-4 w-10" />{today}</div>
+          <h1 className="mt-2 font-display text-4xl font-medium tracking-tight text-vanilla md:text-5xl">{title}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-zinc-200">{summary}</p>
         </div>
-        <div className="flex flex-wrap gap-2">{actions}</div>
-      </header>
-      <div className="relative mb-6 h-36 overflow-hidden rounded-lg md:h-40">
-        <img src={PHOTOS.loaves} alt="Artisan loaves cooling on a rack" className="size-full object-cover object-[center_45%]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/55 via-zinc-950/10 to-transparent" />
-        <div className="absolute bottom-4 left-5 flex items-center gap-2 text-vanilla">
-          <Sprig className="h-5 w-12" /><span className="label-caps text-[10px] text-vanilla/90">Sunrise Bakery · Christmas season</span>
-        </div>
+        <div className="flex flex-wrap gap-2 [&_button]:shadow-lg [&_button[data-variant=secondary]]:border-white/25 [&_button[data-variant=secondary]]:bg-white/10 [&_button[data-variant=secondary]]:text-vanilla [&_button[data-variant=secondary]]:backdrop-blur-sm [&_button[data-variant=secondary]]:hover:bg-white/20">{actions}</div>
       </div>
-    </>
+    </header>
+  );
+}
+
+/** One line that explains why ordering here is safe: the four actors and what each does. */
+function TrustStrip() {
+  return (
+    <div className="mb-8 grid gap-px overflow-hidden rounded-xl border border-crumb bg-crumb sm:grid-cols-2 lg:grid-cols-4 dark:border-zinc-800 dark:bg-zinc-800">
+      {ACTOR_ORDER.map((k) => {
+        const a = ACTORS[k];
+        return (
+          <div key={k} className="flex items-start gap-3 bg-vanilla px-4 py-3.5 dark:bg-zinc-900">
+            <span className={cn("grid size-8 shrink-0 place-items-center rounded-full ring-1 ring-inset", a.bg, a.text, a.ring)}><a.icon className="size-4" /></span>
+            <div className="min-w-0 text-xs leading-relaxed"><span className="font-semibold text-zinc-900 dark:text-zinc-100">{a.label} {a.verb}.</span> <span className="text-zinc-500">{a.detail}</span></div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -214,40 +228,44 @@ function CustomerDashboard() {
           <Button variant="gold" onClick={() => nav(desk)}>Order at the Order Desk</Button>
           <Button variant="secondary" onClick={() => nav("/business?tab=Orders")}>My orders</Button>
         </>} />
-      <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
-        <Card>
+      <TrustStrip />
+      <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+        <Card className="self-start">
           <CardHeader title="Your pickups" action={<More to="/business?tab=Orders">All orders</More>} />
           <ErrorNote error={orders.error} />
           {active.length ? (
-            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            <ul className="divide-y divide-crumb/70 dark:divide-zinc-800">
               {active.map((x) => (
                 <li key={x.id} className="flex gap-4 px-5 py-3.5">
-                  <div className="w-20 shrink-0 whitespace-nowrap">{x.slot ? <><div className="font-display text-lg leading-tight num">{time(x.slot.starts_at)}</div><div className="text-[11px] text-zinc-500">{day(x.slot.starts_at)}</div></> : "—"}</div>
+                  <div className="w-16 shrink-0 rounded-lg bg-beige px-2 py-1.5 text-center dark:bg-zinc-800">{x.slot ? <><div className="font-display text-base leading-tight num">{time(x.slot.starts_at)}</div><div className="text-[10px] uppercase tracking-wide text-zinc-500">{day(x.slot.starts_at)}</div></> : "—"}</div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2"><span className="text-sm font-medium">Order #{x.id} · {inr(x.total_cents)}</span><StatusBadge status={x.status} /></div>
-                    <div className="mt-0.5 text-xs text-zinc-600">{items(x)}</div>
+                    <div className="flex items-baseline justify-between gap-2"><span className="text-sm font-medium">Order #{x.id}</span><span className="font-display num">{inr(x.total_cents)}</span></div>
+                    <div className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{items(x)}</div>
+                    <div className="mt-1.5"><StatusBadge status={x.status} /></div>
                   </div>
                 </li>
               ))}
             </ul>
-          ) : <Empty title="No pickups yet">Ask the Order Desk to put an order together for you.</Empty>}
+          ) : <Empty icon={<CalendarClock className="size-5" />} title="No pickups yet" action={<Button size="sm" onClick={() => nav(desk)}>Start an order</Button>}>Ask the Order Desk to put an order together for you.</Empty>}
         </Card>
-        <Card>
-          <CardHeader title="Our breads and pastries" description="Live prices from the bakery" />
+        <section>
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <div><h2 className="font-display text-2xl font-medium">Today at the bakery</h2><p className="text-xs text-zinc-500">Live prices and allergens, straight from the bakery's records</p></div>
+            <Button size="sm" variant="secondary" onClick={() => nav(desk)}><ShoppingBasket className="size-4" />Order</Button>
+          </div>
           <ErrorNote error={products.error} />
-          <ul className="grid divide-y divide-zinc-200 sm:grid-cols-2 sm:divide-y-0 dark:divide-zinc-800">
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             {(products.data ?? []).filter((p) => p.active).map((p) => (
-              <li key={p.id} className="flex items-center gap-3 border-zinc-200 px-5 py-3 sm:border-b dark:border-zinc-800">
-                <ProductThumb sku={p.sku} category={p.category} name={p.name} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-medium">{p.name}</span><span className="font-display text-base num">{inr(p.price_cents)}</span></div>
-                  <div className="truncate text-xs text-zinc-500">{p.allergens.length ? `Contains ${p.allergens.join(", ")}` : "No listed allergens"}</div>
+              <li key={p.id} className="group overflow-hidden rounded-xl border border-crumb bg-vanilla transition-all hover:-translate-y-0.5 hover:shadow-md hover:shadow-crust-500/10 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="aspect-[4/3] overflow-hidden bg-beige"><ProductThumb sku={p.sku} category={p.category} name={p.name} size="fill" /></div>
+                <div className="p-3">
+                  <div className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-medium">{p.name}</span><span className="shrink-0 font-display text-base num">{inr(p.price_cents)}</span></div>
+                  <div className="mt-1.5 flex flex-wrap gap-1">{p.allergens.length ? p.allergens.map((a) => <span key={a} className="rounded-full bg-beige px-1.5 py-px text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">{a}</span>) : <span className="text-[10px] text-zinc-500">No listed allergens</span>}</div>
                 </div>
               </li>
             ))}
           </ul>
-          <div className="flex justify-end px-5 py-3"><Button size="sm" variant="secondary" onClick={() => nav(desk)}>Start an order</Button></div>
-        </Card>
+        </section>
       </div>
     </>
   );
