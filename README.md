@@ -83,10 +83,14 @@ These were captured from the running application on a freshly seeded **test** da
     <td><img src="docs/screenshots/02-staff-dashboard.png" alt="Staff dashboard"><br><sub><b>Staff dashboard:</b> today's pickups, bake list, low-stock ingredients and Order Desk activity.</sub></td>
     <td><img src="docs/screenshots/08-production.png" alt="Production tab"><br><sub><b>Production:</b> planned batches and the ingredients they will use.</sub></td>
   </tr>
+  <tr>
+    <td><img src="docs/screenshots/13-customer-dashboard.png" alt="Customer dashboard"><br><sub><b>Customer dashboard:</b> pickups and today's breads and pastries with live prices and allergens.</sub></td>
+    <td><img src="docs/screenshots/14-evaluation-results.png" alt="Evaluation results"><br><sub><b>Evaluation:</b> metrics by condition from stored evaluation records; the conventional form B0 against the agent conditions C0–C3.</sub></td>
+  </tr>
 </table>
 
 <details>
-<summary>More screenshots (sign-in, orders, ingredients, memory, settings, phone layout)</summary>
+<summary>More screenshots (sign-in, orders, ingredients, memory, settings, phone layout, agents, dark mode)</summary>
 
 | | |
 |---|---|
@@ -96,6 +100,8 @@ These were captured from the running application on a freshly seeded **test** da
 | Ingredient stock against reorder levels | Stored preferences: edit, withdraw, delete |
 | ![Settings](docs/screenshots/11-settings-test-provider.png) | <img src="docs/screenshots/12-mobile-orders.png" alt="Phone layout" width="220"> |
 | Settings naming the active provider | Phone layout (390 px) |
+| ![Order Desk agents](docs/screenshots/15-agents.png) | ![Dark mode](docs/screenshots/16-dark-mode.png) |
+| The Order Desk: the active agent, its tools and limits | Staff dashboard in dark mode |
 
 </details>
 

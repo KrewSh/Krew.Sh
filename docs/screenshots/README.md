@@ -18,3 +18,9 @@ Desktop screenshots are 1440 px wide; `12-mobile-orders.png` is 390 px wide (pho
 | `10-customer-memory.png` | Alice | Stored preferences with edit, withdraw and delete |
 | `11-settings-test-provider.png` | Alice | Settings: active provider "Deterministic test provider (not an LLM)", confirmation expiry 10 minutes |
 | `12-mobile-orders.png` | staff | Phone layout: orders shown as cards with their action buttons |
+| `13-customer-dashboard.png` | Alice | Customer dashboard: pickups and today's breads and pastries with prices and allergens |
+| `14-evaluation-results.png` | staff | Evaluation: metrics by condition and the success/violations/duplicates chart after a two-trial run (cropped to the top of the page) |
+| `15-agents.png` | staff | Order Desk: the Bakery Ordering Agent with its tools and execution limits |
+| `16-dark-mode.png` | staff | Staff dashboard in dark mode |
+
+Screenshots 13–16 were added on 18 December 2026 under the same conditions (`fovea_test`, freshly seeded, deterministic test provider), also at 1440 px wide.
