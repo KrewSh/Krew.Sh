@@ -24,3 +24,5 @@ Desktop screenshots are 1440 px wide; `12-mobile-orders.png` is 390 px wide (pho
 | `16-dark-mode.png` | staff | Staff dashboard in dark mode |
 
 Screenshots 13–16 were added on 18 December 2026 under the same conditions (`fovea_test`, freshly seeded, deterministic test provider), also at 1440 px wide.
+
+All sixteen screenshots were retaken on 18 December 2026 after the UI redesign (pull request #3), under the same conditions: `fovea_test` freshly seeded, the deterministic test provider, 1440 px wide (`12-mobile-orders.png` 390 px). File names and scenes are unchanged.
