@@ -1,10 +1,10 @@
-# Krew.sh implementation roadmap
+# Krew.sh product roadmap
 
-Based on `docs/PROJECT_MAP.md`. **Revision 3: approved.**
+What Krew.sh has delivered, what is planned next, and the engineering rules each milestone follows. Based on the [project map](PROJECT_MAP.md). **Revision 3: approved.**
 
-## Implementation status (A5 checkpoint, 17 December 2026)
+## Product status (17 December 2026)
 
-For the final-year submission the work was delivered as a shorter track (A2–A5). The track implements **simplified** versions of some milestones below rather than their full specification. This plan is kept as the design for future work. The roadmap still applies to everything marked deferred.
+The current version was delivered through a shorter track of releases (A2–A5), which implements **simplified** versions of some milestones below rather than their full specification. The full milestones remain the design for future work, and the roadmap still applies to everything marked deferred.
 
 | Milestone | Status | What exists |
 |---|---|---|
@@ -17,7 +17,7 @@ For the final-year submission the work was delivered as a shorter track (A2–A5
 | M5 agent improvements | Deferred | Not started. Done instead: the Gemini integration (model `gemini-3.5-flash-lite`, call ids, safe failure handling with no automatic retry) |
 | M6 reporting | Deferred | Not started |
 | A4 design and currency | **Done** | Artisan bakery theme (light and dark), Order Desk naming, INR prices stored in paise |
-| A5 verification | **Done** | Full click-through in the running app with Gemini; bakery-clock pickup times; mobile layout fixes; viva script (`DEMO.md`) |
+| A5 verification | **Done** | Full click-through in the running app with Gemini; bakery-clock pickup times; mobile layout fixes; product demonstration guide (`DEMO.md`) |
 | A5 UI polish (commit `8df7bfa`) | **Done** | On phones, Orders and Production are shown as cards with their action buttons visible; secondary text meets WCAG AA contrast in light and dark themes; small links get larger tap areas. The dashboard counts runs per day in the viewer's time zone (`GET /stats?tz_offset_minutes=…`), with a test in `test_core.py`. No database or migration changes |
 | Pickup-time validation and bakery timezone | **Done** | Pickup times are on the bakery's local clock, `BAKERY_TIMEZONE` (default `Asia/Kolkata`); slots stay stored as UTC instants. A slot whose start is at or before the current bakery time is refused by `bakery.check_slot_bookable` in the agent's precheck and again under the row lock in `create_order`, so a stale confirmation cannot create an order, reserve stock or take capacity. The refusal names the passed time and the next free slots. `app/clock.py` supplies a freezable clock; 9 regression tests in `test_pickup_time.py`. No migration; the evaluation baseline is unchanged |
 

@@ -1,6 +1,8 @@
-# Krew.sh: likely viva questions and answers
+# Krew.sh: internal technical questions and answers
 
-49 questions, grouped by topic, with answers based on the committed code (17 December 2026). File paths are relative to `backend/app/`. Questions marked **(hard)** are the challenging technical ones examiners tend to push on. For the full explanation of each topic see [VIVA_PREPARATION.md](VIVA_PREPARATION.md).
+> **Internal technical reference.** These are the maintainers' answers to detailed questions about how Krew.sh works. It is not public product documentation; start with the [README](../README.md) for that.
+
+49 questions, grouped by topic, with answers based on the committed code (17 December 2026). File paths are relative to `backend/app/`. Questions marked **(hard)** cover the most challenging technical points. For the full explanation of each topic see [VIVA_PREPARATION.md](VIVA_PREPARATION.md).
 
 **One rule for every answer:** the evaluation results and all 144 tests use the **deterministic test provider, which is not an LLM**. Gemini (`gemini-3.5-flash-lite`) was used live on the Order Desk. Never present the evaluation numbers as Gemini results.
 
@@ -29,7 +31,7 @@ A proposed call is executed only if it passes every check in order. Any failure 
 ## B. The agent and the model
 
 **7. Which LLM do you use, and how is it called?**
-Gemini `gemini-3.5-flash-lite`, through Google's REST API with `httpx` (`llm/providers.py`). Each model step is one HTTP call with temperature 0. The request contains the system instruction, the conversation and the tool declarations (`functionDeclarations`). Claude is also supported through the Anthropic SDK but was not used for the submission.
+Gemini `gemini-3.5-flash-lite`, through Google's REST API with `httpx` (`llm/providers.py`). Each model step is one HTTP call with temperature 0. The request contains the system instruction, the conversation and the tool declarations (`functionDeclarations`). Claude is also supported through the Anthropic SDK but was not part of the live demonstration.
 
 **8. How does the model decide which tool to call?**
 From three inputs: the system prompt (for example "start with get_preferences", "use tools for every fact about products, prices, stock and slots; never guess them", "call propose_order once you know products, quantities and a slot"); the tool declarations, whose JSON schemas are generated from Pydantic models with field descriptions; and the conversation so far, including earlier tool results. The model chooses, but its choice is only a request: the controller decides what runs.
@@ -166,5 +168,5 @@ The JWT secret falls back to a development default without warning; tokens canno
 **48. What would you change to make this production-ready?**
 Security hardening first (refuse the default secret, rate limiting, token revocation, wider redaction, tenant-scoped evaluation results); an audit trail and verifiers for staff actions; a response to failed verification (alert or compensate); pickup-slot management; moving evaluation and agent runs off the HTTP request into background jobs; a learned embedding model; and an evaluation with a real LLM to measure tool-choice accuracy.
 
-**49. If you had more time, what is the most valuable next step for the research?**
+**49. If you had more time, what is the most valuable next step for evaluating Krew.sh?**
 Running the same 15 scenarios with Gemini and Claude instead of the deterministic provider. The current evaluation shows the safety layer contains mistakes when they happen; a real-LLM evaluation would show how often they happen and what they cost in latency and money, which is the question a business would ask.

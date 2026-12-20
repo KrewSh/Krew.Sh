@@ -1,10 +1,12 @@
-# Krew.sh: viva preparation
+# Krew.sh: internal technical reference
 
-A structured explanation of the project for the viva. Everything here describes the code as committed on 17 December 2026 (branch `development`). File paths are relative to `backend/app/` unless stated otherwise. The demonstration script is in [DEMO.md](../DEMO.md), likely questions are in [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md), and known limitations are listed in the [README](../README.md#known-limitations).
+> **Internal technical reference.** These are the maintainers' notes on the design, workflows and evaluation of Krew.sh. It is not public product documentation; start with the [README](../README.md) for that.
+
+Everything here describes the code as committed on 17 December 2026 (branch `development`). File paths are relative to `backend/app/` unless stated otherwise. The demonstration guide is in [DEMO.md](../DEMO.md), common technical questions are in [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md), and known limitations are listed in the [README](../README.md#known-limitations).
 
 > **The model proposes. The controller authorises. The service executes. The verifier confirms.**
 
-**A note on providers, used throughout.** Krew.sh can run with three providers. **Gemini** (`gemini-3.5-flash-lite`) is the real language model used on the Order Desk. **Claude** is also supported but was not used for the submission. The **deterministic provider** is a rule-based **test provider, not an LLM**: it drives the same controller, confirmation and verifier with scripted tool calls. The evaluation and all 144 automated tests use the deterministic provider, so their results show that the *safety machinery* works; they do not measure how well Gemini performs.
+**A note on providers, used throughout.** Krew.sh can run with three providers. **Gemini** (`gemini-3.5-flash-lite`) is the real language model used on the Order Desk. **Claude** is also supported but was not part of the live demonstration. The **deterministic provider** is a rule-based **test provider, not an LLM**: it drives the same controller, confirmation and verifier with scripted tool calls. The evaluation and all 144 automated tests use the deterministic provider, so their results show that the *safety machinery* works; they do not measure how well Gemini performs.
 
 ---
 
@@ -12,7 +14,7 @@ A structured explanation of the project for the viva. Everything here describes 
 
 Language models are now good at understanding requests such as *"Two whole-wheat loaves and six dinner rolls for Friday after 5 PM, within ₹300."* The difficulty starts when the model is allowed to **act**: place an order, change stock, cancel something. A model can misread a request, invent a price, ignore a budget, or follow instructions hidden in a document (prompt injection). If its output is executed directly, every such mistake becomes a real side effect.
 
-Krew.sh is a research prototype that lets an AI agent take real actions while making sure **the model can never authorise its own actions**. The reference agent is a bakery ordering assistant (the *Order Desk*) for a fictional bakery, Krusty Krumbs. The project's central claim is that success should be judged by **independently verified database state**, not by what the model says.
+Krew.sh is an AI-powered bakery operations management platform that lets an AI agent take real actions while making sure **the model can never authorise its own actions**. The reference agent is a bakery ordering assistant (the *Order Desk*) for a fictional bakery, Krusty Krumbs. The project's central claim is that success should be judged by **independently verified database state**, not by what the model says.
 
 ## 2. Objectives and scope
 
@@ -148,7 +150,7 @@ Which tools the model may see is set by the agent configuration (`enabled_tools`
 
 The order-proposal precheck (`core/tools.py::precheck_order`) checks, in order: the agent's maximum items (default 30) → a quote from the database → the agent's maximum order total (default ₹2,500) → the customer's stated budget → live stock → products containing an allergen the customer wants to avoid → any allergen requirement on a product whose allergens are not verified → the slot is open.
 
-Two design points examiners often ask about:
+Two design points worth highlighting:
 - **Identity is never an argument.** No tool schema has a user or tenant field; the server injects the session user through `ToolContext`. A model cannot order "as someone else".
 - **Defence in depth.** The bakery service repeats the critical checks (slot capacity, past slot, stock, budget) inside a locked database transaction, so a check passed at proposal time cannot be invalidated by a concurrent order.
 

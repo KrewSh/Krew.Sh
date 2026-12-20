@@ -397,7 +397,9 @@ See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for details.
 | Document | Contents |
 |---|---|
 | [Project map](docs/PROJECT_MAP.md) | Execution flow, models, tools and routes |
-| [Roadmap](docs/IMPLEMENTATION_ROADMAP.md) | Milestones, regression guards and planned work |
-| [Design rationale](docs/VIVA_PREPARATION.md) | Design decisions, workflows and evaluation in detail |
-| [Demo guide](DEMO.md) | Step-by-step demonstration |
+| [Product roadmap](docs/IMPLEMENTATION_ROADMAP.md) | Milestones, regression guards and planned work |
+| [Demonstration guide](DEMO.md) | Step-by-step product walkthrough |
+| [Maintenance and release checklist](docs/HANDOVER_CHECKLIST.md) | Verification and release readiness |
 | [Frontend guide](frontend/README.md) | Frontend structure and pages |
+
+For maintainers, there are also two internal technical references: [design notes](docs/VIVA_PREPARATION.md) and [questions and answers](docs/VIVA_QUESTIONS.md).
