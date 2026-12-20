@@ -1,4 +1,4 @@
-# Fovea: handover checklist
+# Krew.sh: handover checklist
 
 A checklist for submitting the project and for anyone who takes it over. Tick each box. Commands are for Windows PowerShell from the project root unless stated otherwise; `start.sh` covers macOS and Linux. Setup details are in the [README](../README.md) and the demonstration script is in [DEMO.md](../DEMO.md).
 
@@ -54,7 +54,7 @@ Follow [DEMO.md](../DEMO.md); this is only the short list.
 
 - [ ] Rehearse on `fovea_test` with the deterministic provider, using the guarded commands in DEMO.md section 1. They refuse to run unless connected to `fovea_test` with the test provider.
 - [ ] Pickup slots: seeding creates 8 days of slots starting the day after seeding. The current `fovea` database's slots end on Thursday 24 December 2026. The demonstration request asks for **Friday** after 5 PM, so check on the day that a future Friday slot exists (DEMO.md section 2 and its fallbacks).
-- [ ] Gemini quota: avoid unnecessary live messages before the viva. Fovea caps itself at 8 calls per minute and 150 per day; one demonstration order took 5 calls.
+- [ ] Gemini quota: avoid unnecessary live messages before the viva. Krew.sh caps itself at 8 calls per minute and 150 per day; one demonstration order took 5 calls.
 - [ ] Have the fallback ready: an existing successful run in the Execution monitor (DEMO.md section 4).
 - [ ] Resetting the demo data (`reset-demo.bat` or `python -m app.seed`) **erases all orders, runs and memories** in `fovea`. Use it only deliberately.
 
@@ -63,7 +63,7 @@ Follow [DEMO.md](../DEMO.md); this is only the short list.
 - [ ] Working tree clean: `git status` shows nothing to commit.
 - [ ] Create the archive from the committed state, which automatically leaves out `.env`, `node_modules` and other ignored files:
   ```powershell
-  git archive --format=zip -o ..\fovea-submission.zip HEAD
+  git archive --format=zip -o ..\krew-sh-submission.zip HEAD
   ```
 - [ ] Open the zip and confirm it has no `.env` file, no `node_modules` and no `dist`.
 - [ ] If a GitHub repository is required, push only when you decide to; the repository currently has no remote.

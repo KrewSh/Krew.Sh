@@ -1,4 +1,4 @@
-/* Bakery imagery: licensed product photos (see public/photos/CREDITS.md), the "SB" monogram and one
+/* Bakery imagery: licensed product photos (see public/photos/CREDITS.md), the "KK" monogram and one
    small hand-drawn holly-and-pine sprig used as the only Christmas decoration. */
 import type { SVGProps } from "react";
 import { productPhoto } from "../lib/photos";
@@ -12,7 +12,7 @@ export function ProductThumb({ sku, category, name, size = "md" }: { sku?: strin
 
 /** The bakery's monogram: used for the brand and as the Order Desk's avatar. */
 export function Monogram({ className = "size-9 text-sm" }: { className?: string }) {
-  return <span className={`grid shrink-0 place-items-center rounded-full bg-brand-700 font-display font-semibold tracking-wide text-vanilla ring-2 ring-paper ${className}`}>SB</span>;
+  return <span className={`grid shrink-0 place-items-center rounded-full bg-brand-700 font-display font-semibold tracking-wide text-vanilla ring-2 ring-paper ${className}`}>KK</span>;
 }
 
 /** Small holly-and-pine sprig: the one Christmas decoration. */

@@ -1,6 +1,6 @@
-# Fovea viva demonstration (5–7 minutes)
+# Krew.sh viva demonstration (5–7 minutes)
 
-**One-line pitch:** *Fovea lets an AI agent take real actions, but the AI can never authorise itself. A controller checks every step, the customer confirms the exact order, and a verifier re-reads what was actually saved.*
+**One-line pitch:** *Krew.sh lets an AI agent take real actions, but the AI can never authorise itself. A controller checks every step, the customer confirms the exact order, and a verifier re-reads what was actually saved.*
 
 > **The model proposes. The controller authorises. The service executes. The verifier confirms.**
 
@@ -125,7 +125,7 @@ Decide this during the on-the-day check (section 2), not in front of the examine
 
 **Fallback 2: no usable future slots on `fovea`.** The live database cannot take an order, and slots are not added by hand. Instead:
 1. Show the recorded **real Gemini run**: *Execution monitor* → run #1 (a staff Gemini order recorded on 17 December). Walk through its trace as in step 5: provider `gemini`, MODEL PROPOSAL stages, tool calls, confirmation, verification.
-2. Demonstrate the live flow on the test database: close the *Fovea API* window, open a new PowerShell window in `backend` and run
+2. Demonstrate the live flow on the test database: close the *Krew.sh API* window, open a new PowerShell window in `backend` and run
    ```powershell
    $env:DATABASE_URL = "postgresql+psycopg://fovea:fovea@localhost:5433/fovea_test"
    python -c "from app.config import settings as s; db = s().database_url.rsplit('/', 1)[-1]; print('Database:', db, '| provider:', s().llm_provider); raise SystemExit(0 if db == 'fovea_test' else 1)"
@@ -158,10 +158,10 @@ If Gemini cannot answer, the Order Desk shows a red notice: *Nothing was ordered
 
 | What the trace shows | What it means | What to do |
 |---|---|---|
-| `http_status` **503**, `google_status` `UNAVAILABLE` | Google's service is temporarily overloaded or unavailable. Not caused by Fovea and not a quota problem | Click **Try again** once, after a few seconds |
+| `http_status` **503**, `google_status` `UNAVAILABLE` | Google's service is temporarily overloaded or unavailable. Not caused by Krew.sh and not a quota problem | Click **Try again** once, after a few seconds |
 | `http_status` **429**, `google_status` `RESOURCE_EXHAUSTED`, a `quota` ID naming a per-minute limit | A Gemini rate limit for this API key was reached | Wait for the `retry_after` delay (or about a minute if none is given), then **Try again** once |
 | `http_status` **429**, `google_status` `RESOURCE_EXHAUSTED`, a `quota` ID naming a per-day limit | The daily Gemini quota for this API key is used up | **Try again** will not help today: go to step 3 |
-| No `http_status`; `source` `local_request_cap` (message *Too many AI requests in the last minute…* or *The daily AI request limit (150) has been reached…*) | **Fovea's own** safety cap (8 per minute, 150 per day) stopped the call before it reached Google | Per-minute: wait about a minute. Per-day: go to step 3 |
+| No `http_status`; `source` `local_request_cap` (message *Too many AI requests in the last minute…* or *The daily AI request limit (150) has been reached…*) | **Krew.sh's own** safety cap (8 per minute, 150 per day) stopped the call before it reached Google | Per-minute: wait about a minute. Per-day: go to step 3 |
 | No `http_status`; `error` `timeout` or `connection` | No answer within 60 seconds, or no network connection | Check the connection, then **Try again** once |
 
 The Order Desk banner uses the same short wording for every Gemini 429 (it mentions the free-tier rate limit); the trace tells you which limit it actually was. If a 429 trace has no `quota` field, say only that a Gemini rate limit or quota was reached. Describe the cause from the trace, not from the banner.
@@ -170,18 +170,18 @@ The Order Desk banner uses the same short wording for every Gemini 429 (it menti
 - **Provider rate limit or quota (HTTP 429):** Google refused the request for this API key. A per-minute limit clears after a short wait; a per-day quota does not clear today, so retrying will fail again.
 - **Temporary service unavailability (HTTP 503):** Google's service could not handle the request at that moment; a later attempt may succeed.
 - **Timeout or connection failure:** no answer arrived within 60 seconds, or the network was down.
-- **Fovea's own rate limit:** the local cap (8 per minute, 150 per day) refused the call before anything was sent to Google.
+- **Krew.sh's own rate limit:** the local cap (8 per minute, 150 per day) refused the call before anything was sent to Google.
 
-It does not appear for configuration errors (for example an unavailable model or an invalid key), where retrying cannot help. Each click sends exactly one new request, and that notice then shows *Sent again once.* instead of the button. If the retry also fails, the new failure has its own **Try again** button: do not use it; go to step 3. Retry once at most: Fovea never retries automatically and never switches provider on its own.
+It does not appear for configuration errors (for example an unavailable model or an invalid key), where retrying cannot help. Each click sends exactly one new request, and that notice then shows *Sent again once.* instead of the button. If the retry also fails, the new failure has its own **Try again** button: do not use it; go to step 3. Retry once at most: Krew.sh never retries automatically and never switches provider on its own.
 
 **3. If it still fails, explain and show the earlier successful Gemini run.** Say, choosing the sentence that matches the trace:
 > 503: "Google's Gemini service is temporarily unavailable right now. That is on Google's side."
 > 429: "We have reached a Gemini rate limit for this API key; the trace shows which quota."
-> Fovea's cap: "Fovea's own request cap stopped this call before it reached Google; that cap exists to protect the quota."
+> Krew.sh's cap: "Krew.sh's own request cap stopped this call before it reached Google; that cap exists to protect the quota."
 
 Then: "Either way the system failed safe: no order, no half-written state, and the failed message is not carried into the conversation." Open **Execution monitor** → run #1, a real Gemini order recorded on 17 December. Its trace shows the full MODEL PROPOSAL → controller → confirmation → verification chain with provider `gemini`.
 
-**4. Last resort: continue with the deterministic test provider on the test database, and say so.** Close the *Fovea API* window, open a new PowerShell window in the `backend` folder and run:
+**4. Last resort: continue with the deterministic test provider on the test database, and say so.** Close the *Krew.sh API* window, open a new PowerShell window in the `backend` folder and run:
 ```powershell
 $env:DATABASE_URL = "postgresql+psycopg://fovea:fovea@localhost:5433/fovea_test"
 $env:LLM_PROVIDER = "deterministic"

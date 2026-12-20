@@ -136,7 +136,7 @@ export function PageHeader({ title, description, action, eyebrow, art }: { title
         <div className="flex items-end gap-5">
           {art && <div className="hidden shrink-0 sm:block">{art}</div>}
           <div>
-            <div className="label-caps text-crust-500">{eyebrow ?? "Sunrise Bakery"}</div>
+            <div className="label-caps text-crust-500">{eyebrow ?? "Krusty Krumbs"}</div>
             <h1 className="mt-1 font-display text-4xl font-medium tracking-tight text-zinc-900 dark:text-zinc-50">{title}</h1>
             {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{description}</p>}
           </div>

@@ -1,10 +1,10 @@
-# Fovea: viva preparation
+# Krew.sh: viva preparation
 
-A structured explanation of the project for the viva. Everything here describes the code as committed on 17 December 2026 (branch `development`). File paths are relative to `backend/app/` unless stated otherwise. The demonstration script is in [DEMO.md](../DEMO.md), likely questions are in [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md), and known limitations are listed in the [README](../README.md#known-limitations-not-fixed).
+A structured explanation of the project for the viva. Everything here describes the code as committed on 17 December 2026 (branch `development`). File paths are relative to `backend/app/` unless stated otherwise. The demonstration script is in [DEMO.md](../DEMO.md), likely questions are in [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md), and known limitations are listed in the [README](../README.md#known-limitations).
 
 > **The model proposes. The controller authorises. The service executes. The verifier confirms.**
 
-**A note on providers, used throughout.** Fovea can run with three providers. **Gemini** (`gemini-3.5-flash-lite`) is the real language model used on the Order Desk. **Claude** is also supported but was not used for the submission. The **deterministic provider** is a rule-based **test provider, not an LLM**: it drives the same controller, confirmation and verifier with scripted tool calls. The evaluation and all 144 automated tests use the deterministic provider, so their results show that the *safety machinery* works; they do not measure how well Gemini performs.
+**A note on providers, used throughout.** Krew.sh can run with three providers. **Gemini** (`gemini-3.5-flash-lite`) is the real language model used on the Order Desk. **Claude** is also supported but was not used for the submission. The **deterministic provider** is a rule-based **test provider, not an LLM**: it drives the same controller, confirmation and verifier with scripted tool calls. The evaluation and all 144 automated tests use the deterministic provider, so their results show that the *safety machinery* works; they do not measure how well Gemini performs.
 
 ---
 
@@ -12,7 +12,7 @@ A structured explanation of the project for the viva. Everything here describes 
 
 Language models are now good at understanding requests such as *"Two whole-wheat loaves and six dinner rolls for Friday after 5 PM, within ₹300."* The difficulty starts when the model is allowed to **act**: place an order, change stock, cancel something. A model can misread a request, invent a price, ignore a budget, or follow instructions hidden in a document (prompt injection). If its output is executed directly, every such mistake becomes a real side effect.
 
-Fovea is a research prototype that lets an AI agent take real actions while making sure **the model can never authorise its own actions**. The reference agent is a bakery ordering assistant (the *Order Desk*) for a fictional bakery, Sunrise Bakery. The project's central claim is that success should be judged by **independently verified database state**, not by what the model says.
+Krew.sh is a research prototype that lets an AI agent take real actions while making sure **the model can never authorise its own actions**. The reference agent is a bakery ordering assistant (the *Order Desk*) for a fictional bakery, Krusty Krumbs. The project's central claim is that success should be judged by **independently verified database state**, not by what the model says.
 
 ## 2. Objectives and scope
 
@@ -31,7 +31,7 @@ Fovea is a research prototype that lets an AI agent take real actions while maki
 
 ## 3. Existing system versus proposed system
 
-| | Conventional ordering form (baseline B0) | Fovea (conditions C0–C3) |
+| | Conventional ordering form (baseline B0) | Krew.sh (conditions C0–C3) |
 |---|---|---|
 | Input | Fixed fields filled in by the user | Natural language; the model asks when something is missing |
 | Who decides an action | The form submits whatever is entered | The model only *proposes*; the controller decides |
@@ -45,7 +45,7 @@ The baseline is implemented in `eval/` as condition **B0** so the comparison is 
 
 ## 4. Architecture
 
-![Fovea architecture](architecture.svg)
+![Krew.sh architecture](architecture.svg)
 
 Three layers:
 - **Frontend** (React, Vite): Dashboard, Order Desk, Bakery operations, Execution monitor, Memory, Evaluation, Settings. It holds no business logic.
@@ -237,7 +237,7 @@ All of these are staff routes: role-checked, transactional and locked, but **not
 **Error handling**
 - Business rule failures raise `BusinessError` in the services; the transaction is rolled back and a clear message is returned (to the model as a tool error, or to the UI as an HTTP error).
 - **Idempotency:** each write carries a key; replaying the same key with the same request returns the existing order, while the same key with a different request is an `idempotency_conflict`. A test hook simulates a timeout after commit, and the controller reconciles by key before retrying once.
-- **LLM failures:** one HTTP call per model step, no automatic retries, no automatic provider switching. A Gemini 503 (service temporarily unavailable), 429 (rate limit or quota), timeout or Fovea's own cap (8 calls per minute, 150 per day) ends the run with *"Nothing was ordered"*; the failed message is not replayed, and the user gets one manual **Try again**. The trace records the HTTP status, Google's status text and, for 429, the quota that was hit.
+- **LLM failures:** one HTTP call per model step, no automatic retries, no automatic provider switching. A Gemini 503 (service temporarily unavailable), 429 (rate limit or quota), timeout or Krew.sh's own cap (8 calls per minute, 150 per day) ends the run with *"Nothing was ordered"*; the failed message is not replayed, and the user gets one manual **Try again**. The trace records the HTTP status, Google's status text and, for 429, the quota that was hit.
 
 **Security measures**
 - JWT authentication; identity only from the session; PBKDF2 password hashing with constant-time comparison.

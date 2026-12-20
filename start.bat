@@ -1,9 +1,9 @@
 @echo off
 setlocal
-title Fovea launcher
+title Krew.sh launcher
 cd /d "%~dp0"
 echo.
-echo  ===== Fovea: starting everything =====
+echo  ===== Krew.sh: starting everything =====
 echo.
 
 where docker >nul 2>nul || (echo [x] Docker is not installed. Install Docker Desktop and run this again. & pause & exit /b 1)
@@ -35,7 +35,7 @@ echo [4/6] Loading demo data (only if the database is empty)...
 python -m app.seed_if_empty
 
 echo [5/6] Starting the API on http://localhost:8000 ...
-start "Fovea API (keep open)" cmd /k "python -m uvicorn app.main:app --port 8000"
+start "Krew.sh API (keep open)" cmd /k "python -m uvicorn app.main:app --port 8000"
 cd ..\frontend
 if not exist "node_modules" (
   echo       Installing frontend packages, first run only...
@@ -43,7 +43,7 @@ if not exist "node_modules" (
 )
 
 echo [6/6] Starting the website on http://localhost:5173 ...
-start "Fovea website (keep open)" cmd /k "npm run dev"
+start "Krew.sh website (keep open)" cmd /k "npm run dev"
 
 :waitweb
 ping -n 3 127.0.0.1 >nul
@@ -51,8 +51,8 @@ powershell -NoProfile -Command "try { (Invoke-WebRequest -UseBasicParsing http:/
 start "" http://localhost:5173/login
 
 echo.
-echo  Fovea is running at http://localhost:5173
+echo  Krew.sh is running at http://localhost:5173
 echo  Sign in: alice@example.com / fovea-demo-123   (staff: staff@example.com)
-echo  To stop: close the two "Fovea" windows. Reset demo data: run reset-demo.bat
+echo  To stop: close the two "Krew.sh" windows. Reset demo data: run reset-demo.bat
 echo.
 pause

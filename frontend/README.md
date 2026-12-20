@@ -1,6 +1,6 @@
-# Fovea frontend
+# Krew.sh frontend
 
-The web interface for Fovea: a single-page app built with React 19, TypeScript, Vite 8 and Tailwind CSS 4. It holds no business logic of its own. Every number and every action goes through the FastAPI backend, which runs the controller, the services and the verifier. The frontend shows what the backend decided.
+The web interface for Krew.sh: a single-page app built with React 19, TypeScript, Vite 8 and Tailwind CSS 4. It holds no business logic of its own. Every number and every action goes through the FastAPI backend, which runs the controller, the services and the verifier. The frontend shows what the backend decided.
 
 For the whole project (setup, architecture, limitations) see the [main README](../README.md); for the viva walkthrough see [DEMO.md](../DEMO.md).
 

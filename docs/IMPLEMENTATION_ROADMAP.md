@@ -1,4 +1,4 @@
-# Fovea implementation roadmap
+# Krew.sh implementation roadmap
 
 Based on `docs/PROJECT_MAP.md`. **Revision 3: approved.**
 

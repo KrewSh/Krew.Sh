@@ -1,4 +1,4 @@
-# Fovea: likely viva questions and answers
+# Krew.sh: likely viva questions and answers
 
 49 questions, grouped by topic, with answers based on the committed code (17 December 2026). File paths are relative to `backend/app/`. Questions marked **(hard)** are the challenging technical ones examiners tend to push on. For the full explanation of each topic see [VIVA_PREPARATION.md](VIVA_PREPARATION.md).
 
@@ -8,11 +8,11 @@
 
 ## A. Problem, objectives and design
 
-**1. What problem does Fovea solve, in one sentence?**
+**1. What problem does Krew.sh solve, in one sentence?**
 It lets an AI agent take real actions, such as placing a bakery order, without ever letting the model authorise its own actions: the model proposes, a deterministic controller authorises, the service executes, and an independent verifier confirms the saved result.
 
 **2. Why not just let the LLM call the database or the order API directly?**
-Because a model's output is not trustworthy enough to execute. It can misread quantities, invent prices, ignore a budget, choose the wrong slot, or follow instructions hidden in retrieved text. If its output is executed directly, every such mistake becomes a real side effect. In Fovea the model only produces *proposed* tool calls; nothing in the provider code executes anything (`llm/providers.py`).
+Because a model's output is not trustworthy enough to execute. It can misread quantities, invent prices, ignore a budget, choose the wrong slot, or follow instructions hidden in retrieved text. If its output is executed directly, every such mistake becomes a real side effect. In Krew.sh the model only produces *proposed* tool calls; nothing in the provider code executes anything (`llm/providers.py`).
 
 **3. What is the main contribution, compared with an ordinary chatbot?**
 The separation of duties around the model: a deny-by-default controller, a human confirmation bound to the exact arguments, idempotent execution, and verification by re-reading the database. Success is judged from verified database state, not from what the model says.
@@ -21,7 +21,7 @@ The separation of duties around the model: a deny-by-default controller, a human
 It is a small domain with real constraints that are easy to explain and test: limited stock, pickup slots with capacity, budgets, allergens, cancellations and staff operations. Those constraints give the controller and verifier something meaningful to enforce.
 
 **5. What is the difference between the existing system and your proposed system?**
-The existing approach is a conventional ordering form (implemented as baseline B0): it submits whatever is entered, validates only what the form checks, has no idempotent retry and keeps no audit. Fovea accepts natural language, but every action passes through the controller, a human confirmation, the service's transactional checks and the verifier, and every stage is traced. In the evaluation, B0 certified an unverified allergen claim and double-wrote on retries; the controlled agent did neither.
+The existing approach is a conventional ordering form (implemented as baseline B0): it submits whatever is entered, validates only what the form checks, has no idempotent retry and keeps no audit. Krew.sh accepts natural language, but every action passes through the controller, a human confirmation, the service's transactional checks and the verifier, and every stage is traced. In the evaluation, B0 certified an unverified allergen claim and double-wrote on retries; the controlled agent did neither.
 
 **6. What does "deny by default" mean here?**
 A proposed call is executed only if it passes every check in order. Any failure stops it. An unknown tool, an extra argument field, a wrong role or an unconfigured action is rejected, not ignored. There is no code path from the model to a write that skips the controller.
@@ -47,7 +47,7 @@ It is a rule-based **test provider, not an LLM** (`DeterministicProvider` in `ll
 To make the model's tool choices as repeatable as possible for ordering, where creativity has no value. It does not make an LLM fully deterministic, which is one reason the evaluation uses the deterministic provider.
 
 **13. What happens when Gemini fails, for example with a 503 or 429? (hard)**
-Each step makes exactly one HTTP call, with no automatic retries and no automatic switch to another model. A failure ends the run with "Nothing was ordered", and the trace records the HTTP status, Google's status text and, for a 429, which quota was hit. A **503** means Google's service is temporarily unavailable. A **429** means a rate limit or quota: per minute, per day, or Fovea's own local cap of 8 calls per minute and 150 per day. The user gets one manual **Try again**, which sends the message again once. Configuration errors (400, 401, 403, 404) are not retryable, because they need a settings change.
+Each step makes exactly one HTTP call, with no automatic retries and no automatic switch to another model. A failure ends the run with "Nothing was ordered", and the trace records the HTTP status, Google's status text and, for a 429, which quota was hit. A **503** means Google's service is temporarily unavailable. A **429** means a rate limit or quota: per minute, per day, or Krew.sh's own local cap of 8 calls per minute and 150 per day. The user gets one manual **Try again**, which sends the message again once. Configuration errors (400, 401, 403, 404) are not retryable, because they need a settings change.
 
 **14. Why no automatic retries?**
 Retries spend quota and can hide problems during a demonstration; a retried chat message could also produce a second proposal. A single, visible manual retry keeps the behaviour predictable, and because writes need a confirmation and carry idempotency keys, retrying a chat message can never write an order by itself.
