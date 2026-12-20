@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, token } from "../lib/api";
 import { Button, Card, ErrorNote, Input } from "../components/ui";
 import { Monogram } from "../components/art";
-import { FoveaMark } from "../components/brand";
+import { KrewMark } from "../components/brand";
 import { ACTORS, ACTOR_ORDER } from "../components/actors";
 import { cn } from "../components/ui";
 import { PHOTOS } from "../lib/photos";
@@ -34,7 +34,7 @@ export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
         <img src={PHOTOS.loaves} alt="Artisan sourdough loaves cooling on a rack" className="absolute inset-0 size-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 via-zinc-950/25 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-12 text-vanilla">
-          <div className="label-caps text-crust-200">Sunrise Bakery · Christmas season</div>
+          <div className="label-caps text-crust-200">Krusty Krumbs · Christmas season</div>
           <h1 className="mt-3 max-w-lg font-display text-5xl font-medium leading-[1.1]">Every order checked, every loaf accounted for.</h1>
           <ol className="mt-8 grid max-w-lg grid-cols-2 gap-3">
             {ACTOR_ORDER.map((k, i) => {
@@ -52,7 +52,7 @@ export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
       <section className="grid place-items-center px-4 py-10">
         <div className="w-full max-w-sm">
           <div className="mb-8">
-            <div className="flex items-center gap-2"><FoveaMark className="size-6" /><span className="font-display text-xl font-semibold tracking-tight">Fovea</span><span className="text-zinc-400">/</span><Monogram className="size-7 text-[10px]" /><span className="text-sm font-medium">Sunrise Bakery</span></div>
+            <div className="flex items-center gap-2"><KrewMark className="size-6" /><span className="font-display text-xl font-semibold tracking-tight">Krew.sh</span><span className="text-zinc-400">/</span><Monogram className="size-7 text-[10px]" /><span className="text-sm font-medium">Krusty Krumbs</span></div>
             <h2 className="mt-8 font-display text-4xl font-medium tracking-tight">Good to see you</h2>
             <p className="mt-1 text-sm text-zinc-500">Sign in to the bakery's workspace.</p>
             <div className="ribbon mt-5 w-24" />

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fovea launcher for macOS/Linux: ./start.sh
+# Krew.sh launcher for macOS/Linux: ./start.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 docker info >/dev/null || { echo "Start Docker first."; exit 1; }
@@ -18,5 +18,5 @@ cd ../frontend
 npm run dev &
 until curl -s localhost:5173 >/dev/null && curl -s localhost:8000/api/health >/dev/null; do sleep 2; done
 (open http://localhost:5173/login 2>/dev/null || xdg-open http://localhost:5173/login) &
-echo "Fovea running at http://localhost:5173 (alice@example.com / fovea-demo-123). Ctrl+C to stop."
+echo "Krew.sh running at http://localhost:5173 (alice@example.com / fovea-demo-123). Ctrl+C to stop."
 wait

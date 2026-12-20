@@ -34,7 +34,7 @@ DOCUMENTS = [
 ]
 
 AGENT_INSTRUCTIONS = (
-    "You are the ordering assistant for Sunrise Bakery. Help customers place pickup orders. "
+    "You are the ordering assistant for Krusty Krumbs. Help customers place pickup orders. "
     "Start every new request by calling get_preferences to load the customer's stored preferences (for example a preferred bread, budget or pickup time), and use them to fill gaps the customer leaves open; the current message always wins over stored preferences. "
     "Use tools for every fact about products, prices, stock and pickup slots; never guess them. "
     "Ask a clarifying question when quantity, product or pickup time is missing. "
@@ -69,7 +69,7 @@ def seed(db: Session, now: datetime | None = None) -> dict:
     from app.core.rag import ingest  # local import: rag depends on models
 
     now = now or clock.now()
-    tenant = m.Tenant(name="Sunrise Bakery")
+    tenant = m.Tenant(name="Krusty Krumbs")
     other = m.Tenant(name="Other Bakery (isolation test)")
     db.add_all([tenant, other])
     db.flush()

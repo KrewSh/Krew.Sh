@@ -32,7 +32,7 @@ export default function Settings() {
             <Row k={`Anthropic · ${d.anthropic_model}`} v={d.anthropic_configured ? "API key configured" : "not configured"} ok={d.anthropic_configured} />
             <Row k={`Gemini · ${d.gemini_model}`} v={d.gemini_configured ? "API key configured" : "not configured"} ok={d.gemini_configured} />
           </div>
-          <p className="px-5 pb-4 text-xs text-zinc-500">Without a key, Fovea runs a clearly labelled deterministic test provider that drives the same controller. It is not an LLM, and its results are reported as such.</p>
+          <p className="px-5 pb-4 text-xs text-zinc-500">Without a key, Krew.sh runs a clearly labelled deterministic test provider that drives the same controller. It is not an LLM, and its results are reported as such.</p>
         </Card>
         <Card>
           <CardHeader title="Execution" />

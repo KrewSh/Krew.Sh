@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Sunrise Bakery: artisan bakery theme.
+/* Krusty Krumbs: artisan bakery theme.
    The neutral (zinc), green (brand/emerald), red and amber scales are remapped once here, so every page
    shares the palette without per-page colour changes:
    zinc -> paper and cocoa, brand/emerald -> forest green, red -> cranberry, amber -> honey,
@@ -83,7 +83,7 @@
   --color-crumb: #e7dac3;
   --color-cocoa: #33251b;
 
-  /* The four actors of the Fovea principle, used everywhere a step is attributed to one of them:
+  /* The four actors of the Krew.sh principle, used everywhere a step is attributed to one of them:
      model proposes · controller authorises · service executes · verifier confirms. Muted, earthy, distinct. */
   --color-model: #5b6a94;
   --color-model-soft: #e9ecf5;

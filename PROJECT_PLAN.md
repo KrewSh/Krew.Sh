@@ -1,4 +1,4 @@
-# Fovea: project plan
+# Krew.sh: project plan
 
 ## Existing implementation
 None. Greenfield repository built from `FOVEA_MASTER_IMPLEMENTATION_SPEC.md`.
@@ -37,7 +37,7 @@ PostgreSQL 17 + pgvector
 - **No LoRA/DPO, no multi-agent orchestration** (C4/C5 documented as extensions).
 
 ## Phases
-0. Inspect, plan (this file) · 1. Foundation · 2. Bakery services · 3. AI integration · 4. Fovea core · 5. Memory & retrieval · 6. Frontend · 7. Evaluation & security · 8. Docs
+0. Inspect, plan (this file) · 1. Foundation · 2. Bakery services · 3. AI integration · 4. Krew.sh core · 5. Memory & retrieval · 6. Frontend · 7. Evaluation & security · 8. Docs
 
 ## Potential blockers
 - Real-LLM evaluation needs an API key; deterministic results are labelled as such.

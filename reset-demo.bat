@@ -1,5 +1,5 @@
 @echo off
 cd /d "%~dp0backend"
-echo Resetting Fovea demo data...
+echo Resetting Krew.sh demo data...
 python -m app.seed
 pause

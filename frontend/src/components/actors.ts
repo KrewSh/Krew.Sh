@@ -1,7 +1,7 @@
 import { BadgeCheck, Lightbulb, ShieldCheck, Warehouse } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-// The four actors of the Fovea principle. Every view that attributes a step to one of them uses these
+// The four actors of the Krew.sh principle. Every view that attributes a step to one of them uses these
 // colours and words, so "who did this?" reads the same on the Order Desk, the trace and the evaluation.
 export type Actor = "model" | "controller" | "service" | "verifier";
 

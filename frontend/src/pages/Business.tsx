@@ -21,8 +21,8 @@ export default function Business() {
   const tab: Tab = requested && tabs.includes(requested) ? requested : "Orders";
   return (
     <>
-      <PageHeader eyebrow={staff ? "Bakery operations" : "Sunrise Bakery"} title={staff ? "Bakery operations" : "My bakery"}
-        description={staff ? "Orders, production, ingredients, products and pickup capacity for Sunrise Bakery." : "Your orders, our products and pickup times."}
+      <PageHeader eyebrow={staff ? "Bakery operations" : "Krusty Krumbs"} title={staff ? "Bakery operations" : "My bakery"}
+        description={staff ? "Orders, production, ingredients, products and pickup capacity for Krusty Krumbs." : "Your orders, our products and pickup times."}
         art={<img src="/photos/croissant.jpg" alt="Freshly baked croissants" className="h-20 w-28 rounded-md object-cover" />} />
       <Tabs tabs={tabs} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
       {tab === "Orders" && <Orders staff={staff} />}

@@ -19,7 +19,7 @@ export default function Agents() {
   if (agents.loading && !agents.data) return <Spinner />;
   return (
     <>
-      <PageHeader eyebrow="Sunrise Bakery" title="Order Desk" description="The assistants that take orders at the Order Desk. Configuration changes create a new version; past runs keep the version they used." />
+      <PageHeader eyebrow="Krusty Krumbs" title="Order Desk" description="The assistants that take orders at the Order Desk. Configuration changes create a new version; past runs keep the version they used." />
       <ErrorNote error={agents.error} />
       <div className="grid gap-4">
         {agents.data?.map((a) => (

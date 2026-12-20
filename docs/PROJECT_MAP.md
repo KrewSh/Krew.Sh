@@ -1,4 +1,4 @@
-# Fovea: technical architecture map
+# Krew.sh: technical architecture map
 
 > **Status: historical snapshot of 16 December 2026, written to plan the roadmap.** It predates milestone M1.1 and the A2–A5 work, so several gaps it lists have since been closed. **Read [Changes since this snapshot](#changes-since-this-snapshot) first.** Statements that are out of date are marked **[superseded, see change N]** and otherwise left as written. For the current state see [README.md](../README.md) (*Status* and *Known limitations*) and [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) (*Implementation status*). The banner and the changes table were checked against the code on 17 December 2026; the rest of the map was not re-verified line by line.
 
@@ -12,7 +12,7 @@
 | 4 | Production and ingredient use (§3) | Not implemented | Production tasks: `plan_batch` (uses nothing), `complete_batch` (deducts the recipe's ingredients and adds the finished items to `on_hand` in one locked transaction; refused if any ingredient is short), `cancel_batch`. Routes `GET/POST /production`, `POST /production/{id}/complete`, `POST /production/{id}/cancel` (staff only). Orders still do not consume ingredients, and `ingredient_limit` is still informational |
 | 5 | Ingredient stock | `PATCH /ingredients/{id}` only | Also reorder levels and `POST /ingredients/{id}/adjust` (add or remove an amount, staff only, row-locked); stock cannot go negative. The dashboard lists ingredients at or below their reorder level |
 | 6 | Tests (§7) | 22 cases; FastAPI `TestClient` never used | 144 tests in 11 files. `TestClient` route tests in `test_cancellation.py`, `test_order_lifecycle.py`, `test_production.py` and `test_llm_safeguards.py`, plus the R1 migration round-trip and R2 evaluation-baseline guards. The gap list in §7 is out of date |
-| 7 | LLM providers (§8) | Anthropic `max_retries=2`; one Gemini call per step | Anthropic `max_retries=0`. Gemini model `gemini-3.5-flash-lite`, capped by Fovea at 8 calls per minute and 150 per day, at most `llm_max_steps_per_message` (8) model calls per chat message. A provider error ends the run with "nothing was ordered" and allows one manual retry; nothing retries automatically |
+| 7 | LLM providers (§8) | Anthropic `max_retries=2`; one Gemini call per step | Anthropic `max_retries=0`. Gemini model `gemini-3.5-flash-lite`, capped by Krew.sh at 8 calls per minute and 150 per day, at most `llm_max_steps_per_message` (8) model calls per chat message. A provider error ends the run with "nothing was ordered" and allows one manual retry; nothing retries automatically |
 | 8 | Dashboard statistics | `GET /stats` counts runs per UTC day | `GET /stats?tz_offset_minutes=…` counts runs per day in the viewer's time zone (commit `8df7bfa`) |
 | 9 | Frontend | Pages named Overview, Agents/Workspace, Business | Shown as Dashboard, Order Desk and Bakery operations (customers see "My bakery"); separate staff and customer menus; Production tab; light and dark themes; Orders and Production as cards on phones. File names are unchanged |
 | 10 | Seeded pickup slots (§3) | 8 days "starting from seed time" | 8 days starting the day after seeding |
@@ -121,7 +121,7 @@ In order: `limits.max_items` (default 30) → quote → `limits.max_order_total_
 None of the order, stock, production or slot routes writes an audit event; they still bypass the controller and the verifier.
 
 ### Seeded data (`seed.py`)
-- One tenant, "Sunrise Bakery", plus a second tenant used for isolation tests. 7 products: `WW-LOAF`, `WH-LOAF`, `SD-LOAF`, `CROIS`, `DIN-ROLL`, `RYE-ROLL` (unverified allergens) and `NUT-ROLL`. 7 ingredients.
+- One tenant, "Krusty Krumbs", plus a second tenant used for isolation tests. 7 products: `WW-LOAF`, `WH-LOAF`, `SD-LOAF`, `CROIS`, `DIN-ROLL`, `RYE-ROLL` (unverified allergens) and `NUT-ROLL`. 7 ingredients.
 - Pickup slots: **8 days starting from seed time** **[superseded, see change 10]**, 2-hour windows from 07:00 to 19:00 UTC **[superseded, see change 11: 07:00 to 19:00 bakery time]**, capacity 4.
 - One agent, `bakery-ordering` v1. Memories for Alice and Bob. 3 tenant documents, 1 private document and 1 document in the other tenant.
 

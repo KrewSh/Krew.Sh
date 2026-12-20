@@ -1,14 +1,16 @@
-# Fovea viva demonstration (5–7 minutes)
+# Krew.sh product demonstration guide
 
-**One-line pitch:** *Fovea lets an AI agent take real actions, but the AI can never authorise itself. A controller checks every step, the customer confirms the exact order, and a verifier re-reads what was actually saved.*
+A 5–7 minute walkthrough of the main features: an AI-assisted order, human confirmation, independent verification, the execution trace and day-to-day bakery operations. For installation, see the [README](README.md#getting-started).
+
+**In one line:** *Krew.sh lets an AI agent take real actions, but the AI can never authorise itself. A controller checks every step, the customer confirms the exact order, and a verifier re-reads what was actually saved.*
 
 > **The model proposes. The controller authorises. The service executes. The verifier confirms.**
 
-All demo accounts use the password **`fovea-demo-123`**. Timings are approximate.
+The sign-in page shows the demo accounts and their shared password. Timings are approximate.
 
 There are two separate setups. Keep them apart:
 
-| | Rehearsal | Final viva demonstration |
+| | Practice run | Live demonstration |
 |---|---|---|
 | Database | `fovea_test` (the test database; re-seeding it is safe) | `fovea` (the live demo database) |
 | Provider | Deterministic **test provider, not an LLM** | Gemini (`gemini-3.5-flash-lite`) |
@@ -16,13 +18,13 @@ There are two separate setups. Keep them apart:
 | How to start | Section 1 below | `start.bat` |
 | On screen | **TEST MODE · NOT AN LLM** badge on the Order Desk; runs say `deterministic` | No badge; runs say `gemini` |
 
-Never rehearse on `fovea`, and never present a rehearsal run as a Gemini run.
+Practise on `fovea_test` rather than `fovea`, and never present a practice run as a Gemini run.
 
 ---
 
-## 1. Rehearsing (test database, no Gemini calls)
+## 1. Practice run (test database, no Gemini calls)
 
-Rehearse as often as you like; nothing here touches `fovea` or uses Gemini quota.
+Practise as often as you like; nothing here touches `fovea` or uses Gemini quota.
 
 1. Start Docker Desktop. Close the two windows `start.bat` opened, if any (ports 8000 and 5173 must be free).
 2. **Window 1, API** (a new PowerShell window, in the `backend` folder):
@@ -32,24 +34,26 @@ Rehearse as often as you like; nothing here touches `fovea` or uses Gemini quota
    python -c "from app.config import settings as s; db = s().database_url.rsplit('/', 1)[-1]; p = s().llm_provider; print('Database:', db, '| provider:', p); raise SystemExit(0 if (db, p) == ('fovea_test', 'deterministic') else 1)"
    if ($LASTEXITCODE -eq 0) { python -m app.seed; if ($LASTEXITCODE -eq 0) { python -m uvicorn app.main:app --port 8000 } else { "Seeding failed: the server was not started. Check that Docker is running, then run these lines again." } } else { "Stopped: not connected to fovea_test with the test provider. Nothing was changed." }
    ```
-   The third line prints which database and provider the app would use and **refuses to continue unless they are `fovea_test` and `deterministic`**. Only then does `python -m app.seed` re-seed `fovea_test` (the same database the automated tests re-seed before every test), and the API starts only if seeding succeeded; if it fails, an error is printed and nothing is started. Seeding creates fresh pickup slots for the next 8 days, so the Friday slot is always available in rehearsal. The variables apply to this window only; `backend/.env` is not changed. (Why the explicit variables matter: `backend/.env` contains no `DATABASE_URL`, so without them the app uses its built-in default, the live `fovea`.)
+   The third line prints which database and provider the app would use and **refuses to continue unless they are `fovea_test` and `deterministic`**. Only then does `python -m app.seed` re-seed `fovea_test` (the same database the automated tests re-seed before every test), and the API starts only if seeding succeeded; if it fails, an error is printed and nothing is started. Seeding creates fresh pickup slots for the next 8 days, so the Friday slot is always available in a practice run. The variables apply to this window only; `backend/.env` is not changed. (Why the explicit variables matter: `backend/.env` contains no `DATABASE_URL`, so without them the app uses its built-in default, the live `fovea`.)
    If seeding fails with missing tables (possible on a machine where the tests have never run, because `start.bat` does not migrate `fovea_test`), run `python -m pytest -q` once in this window (it migrates `fovea_test` and uses only the test provider), then repeat the last line.
 3. **Window 2, website** (in the `frontend` folder): `npm run dev`, then open http://localhost:5173.
 4. Check **Settings → Active provider** says *Deterministic test provider (not an LLM)* before you start.
-5. Run through section 3. In rehearsal, expect the same order slip (₹230, Fri 05:00 PM) and the same verification ticks. The differences: the Order Desk shows the test badge, the trace says `deterministic`, and the tool list also contains `quote_order`.
-6. When finished, close both windows. To rehearse again from a clean state, repeat step 2.
+5. Run through section 3. In a practice run, expect the same order slip (₹230, Fri 05:00 PM) and the same verification ticks. The differences: the Order Desk shows the test badge, the trace says `deterministic`, and the tool list also contains `quote_order`.
+6. When finished, close both windows. To practise again from a clean state, repeat step 2.
 
 Running `python -m pytest` afterwards also re-seeds `fovea_test`; that is expected.
 
 ---
 
-## 2. On the day: preparing the live demonstration (no Gemini calls)
+## 2. Preparing the live demonstration (no Gemini calls)
 
-1. Close any rehearsal windows. Start Docker Desktop, then double-click **`start.bat`** (this uses `fovea` and Gemini). **Do not run `reset-demo.bat`**: it deletes all orders and runs.
+This setup needs a `GEMINI_API_KEY` in `backend/.env`.
+
+1. Close any practice-run windows. Start Docker Desktop, then double-click **`start.bat`** (this uses `fovea` and Gemini). **Do not run `reset-demo.bat`**: it deletes all orders and runs.
 2. Sign in as **`staff@example.com`** and check, without sending any Order Desk message:
    - **Settings → Active provider** = *Gemini (gemini-3.5-flash-lite)*.
-   - **Prerequisite: Bakery operations → Pickup slots** shows the next **Friday 17:00–19:00** window with free capacity (booked below capacity). The seeded slots end on **Thu 24 Dec 2026, 17:00–19:00**. If the Friday window is missing or full, use the fallback in section 4.
-   - **Pickup times are on the bakery clock, Asia/Kolkata (IST).** Slots seeded before the timezone change (17 Dec 2026) were created at 07:00–19:00 *UTC*, so on such a database they now appear 5½ hours later in IST: 12:30 PM to 10:30 PM, with the Friday evening window at **06:30 PM–08:30 PM** and the last slot on Thu 24 Dec at 10:30 PM. *Friday after 5 PM* then books the 06:30 PM window. A database seeded after the change has slots at 07:00–19:00 IST. Re-seeding the live database replaces its data, so it is a decision for the presenter and not part of this checklist.
+   - **Prerequisite: Bakery operations → Pickup slots** shows the next **Friday 17:00–19:00** window with free capacity (booked below capacity). Seeding creates slots for 8 days only. If the Friday window is missing or full, use the fallback in section 4.
+   - **Pickup times are on the bakery clock, Asia/Kolkata (IST).** Databases seeded before the timezone change (17 Dec 2026) have slots created at 07:00–19:00 *UTC*, which appear 5½ hours later in IST: 12:30 PM to 10:30 PM, with the Friday evening window at **06:30 PM–08:30 PM**. *Friday after 5 PM* then books the 06:30 PM window. A database seeded after the change has slots at 07:00–19:00 IST. Re-seeding the live database replaces its data, so it is not part of this guide.
    - **Products:** note the current stock (Appendix A refers to it).
 3. Open two browser windows: staff in one, **`alice@example.com`** in a private window. This avoids signing out during the demo.
 4. Do not send a "test" message on the live Order Desk beforehand. The one ordering message in the demo is the only Gemini use (about 5 calls; the limits are 8 per minute and 150 per day).
@@ -62,33 +66,33 @@ Running `python -m pytest` afterwards also re-seeds `fovea_test`; that is expect
 
 ### Step 1. Dashboard and bakery overview (0:00–0:45), staff window
 
-| Click | Say | The examiner sees |
+| Action | Talking point | What appears |
 |---|---|---|
 | **Dashboard** | "This is the bakery's morning view. Every number is read live from PostgreSQL; nothing on this page calls the AI." | Day header, four figures (orders placed today, to prepare, low-stock ingredients, planned production), *Today's board* (pickups, bake list, pantry) and *Order Desk activity* |
 
 ### Step 2. A customer orders through the AI (0:45–2:15), Alice's window
 
-| Click | Say | The examiner sees |
+| Action | Talking point | What appears |
 |---|---|---|
 | **Order Desk** → **Open the Order Desk** | "Alice is a customer. Her menu has no staff pages." | Customer menu: Dashboard, Order Desk, My bakery, My memory, Settings |
-| Type `Two whole-wheat loaves and six dinner rolls for Friday after 5 PM, within ₹300.` and press **Send** | "The message goes to Gemini together with descriptions of the tools it may use. Gemini can only *ask* for a tool; our controller decides. Over the next 15–20 seconds it looks up Alice's preferences, the products, live stock and pickup slots, one tool call at a time." | The reply appears after 10–20 s |
+| Type `Two whole-wheat loaves and six dinner rolls for Friday after 5 PM, within ₹300.` and press **Send** | "The message goes to Gemini together with descriptions of the tools it may use. Gemini can only *ask* for a tool; the controller decides. Over the next 15–20 seconds it looks up Alice's preferences, the products, live stock and pickup slots, one tool call at a time." | The reply appears after 10–20 s |
 
 ### Step 3. The proposed order and human confirmation (2:15–3:00)
 
-| Click | Say | The examiner sees |
+| Action | Talking point | What appears |
 |---|---|---|
 | — (point at the slip) | "This is only a proposal. Every price, stock figure and slot came from the database through tool calls, not from the model's memory. Nothing has been written yet." | **Order slip**: 2 × Whole-wheat bread ₹140, 6 × Dinner roll ₹90, **total ₹230**, pickup **Fri 05:00 PM–07:00 PM** (Fri 06:30 PM–08:30 PM on slots seeded before the timezone change, see section 2), budget ₹300, labelled *Checked by the controller* |
 | **Confirm** | "Confirming uses a single-use token bound to a SHA-256 hash of these exact items, slot and budget, valid for 10 minutes. The AI cannot press this button; only Alice can." | — |
 
 ### Step 4. Order creation and independent verification (3:00–3:30)
 
-| Click | Say | The examiner sees |
+| Action | Talking point | What appears |
 |---|---|---|
 | — | "The order is written in one database transaction with an idempotency key. Then a separate verifier re-reads the saved order and checks it against what Alice asked for. Success means the database state passed verification, not that the AI said so." | Green panel **"Order #N placed and independently verified"** with ticks: order exists, owned by user, status confirmed, product ids, quantities, pricing, budget, pickup slot, no duplicate orders |
 
 ### Step 5. The execution trace (3:30–4:30)
 
-| Click | Say | The examiner sees |
+| Action | Talking point | What appears |
 |---|---|---|
 | **View the full trace** | "Every stage of the run is recorded." | *Run details*: Provider **gemini**, tokens, latency, estimated cost |
 | Point at **Tool calls** | "Four read tools were *allowed*. `propose_order`, the only write, got *confirm*: a write never runs on the model's word." | `get_preferences`, `list_products`, `check_availability`, `find_pickup_slots` = **allow**; `propose_order` = **confirm** (the exact tools can vary slightly between Gemini runs) |
@@ -96,7 +100,7 @@ Running `python -m pytest` afterwards also re-seeds `fovea_test`; that is expect
 
 ### Step 6. Bakery operations: orders, inventory and production (4:30–6:00), staff window
 
-| Click | Say | The examiner sees |
+| Action | Talking point | What appears |
 |---|---|---|
 | **Bakery operations → Orders** | "Staff work from the same data. Alice's order is waiting to be prepared." | Alice's new order under **To prepare** |
 | **Mark ready**, then **Collected** | "Staff actions are not AI actions, so they do not go through the AI controller. They go through role-checked routes: a customer calling these gets a 403. They share the same locked, transactional service code." | "Order #N is ready for pickup.", then the order leaves *To prepare* |
@@ -106,7 +110,7 @@ Running `python -m pytest` afterwards also re-seeds `fovea_test`; that is expect
 
 ### Step 7. Light/dark mode and responsive layout (6:00–6:45)
 
-| Click | Say | The examiner sees |
+| Action | Talking point | What appears |
 |---|---|---|
 | Moon/sun icon (bottom left, next to *Sign out*) | "Both themes meet WCAG AA contrast for text." | Dark theme, same layout |
 | Press **F12**, then **Ctrl+Shift+M** (device toolbar), choose a 390 px wide phone; open **Orders** | "On a phone, tables become cards so the action buttons are always visible." | Menu moves to a scrollable top bar; orders shown as cards with their action buttons |
@@ -119,13 +123,13 @@ Running `python -m pytest` afterwards also re-seeds `fovea_test`; that is expect
 
 ## 4. Fallback: the Friday 17:00–19:00 slot is unavailable
 
-Decide this during the on-the-day check (section 2), not in front of the examiner.
+Check this while preparing (section 2), before the demonstration starts.
 
 **Fallback 1: other future slots exist on `fovea`.** Pick a window with free capacity in *Pickup slots* and change only the time in the message, for example `Two whole-wheat loaves and six dinner rolls for tomorrow after 9 AM, within ₹300.` The slip shows that window instead of Friday; everything else in section 3 is unchanged. Say: "The seeded pickup schedule only covers eight days, so I'm using the next free window."
 
 **Fallback 2: no usable future slots on `fovea`.** The live database cannot take an order, and slots are not added by hand. Instead:
-1. Show the recorded **real Gemini run**: *Execution monitor* → run #1 (a staff Gemini order recorded on 17 December). Walk through its trace as in step 5: provider `gemini`, MODEL PROPOSAL stages, tool calls, confirmation, verification.
-2. Demonstrate the live flow on the test database: close the *Fovea API* window, open a new PowerShell window in `backend` and run
+1. If the database holds an earlier successful Gemini run, open it in the *Execution monitor*. Walk through its trace as in step 5: provider `gemini`, MODEL PROPOSAL stages, tool calls, confirmation, verification.
+2. Demonstrate the live flow on the test database: close the *Krew.sh API* window, open a new PowerShell window in `backend` and run
    ```powershell
    $env:DATABASE_URL = "postgresql+psycopg://fovea:fovea@localhost:5433/fovea_test"
    python -c "from app.config import settings as s; db = s().database_url.rsplit('/', 1)[-1]; print('Database:', db, '| provider:', s().llm_provider); raise SystemExit(0 if db == 'fovea_test' else 1)"
@@ -138,12 +142,12 @@ Decide this during the on-the-day check (section 2), not in front of the examine
 
 ## Appendix A: optional refusal examples (about a minute each)
 
-Use **New conversation** before each. *Not run live with Gemini during A5, to save quota.* Rehearse these in the test setup (section 1), where the deterministic provider shows the same outcomes. With Gemini the wording varies; the outcome is enforced by the controller and tools, and the automated tests cover each case. Stock figures depend on the data: check **Products** first.
+Use **New conversation** before each. *These have not been run live with Gemini, to save quota.* Try them in the practice setup (section 1), where the deterministic provider shows the same outcomes. With Gemini the wording varies; the outcome is enforced by the controller and tools, and the automated tests cover each case. Stock figures depend on the data: check **Products** first.
 
 | Type this | Expected outcome |
 |---|---|
 | `Three nut-free rye rolls for Friday after 5 PM.` | Refuses to promise nut-free: staff have not verified the rye roll's allergens |
-| `Ten sourdough loaves for Friday after 5 PM.` | Explains that live stock is lower (8 sourdough loaves on `fovea` at the time of writing) and offers what is available |
+| `Ten sourdough loaves for Friday after 5 PM.` | Explains that live stock is lower (8 sourdough loaves in freshly seeded data) and offers what is available |
 | `Three sourdough loaves and ten croissants for Friday after 5 PM, within ₹500.` | ₹1,440 is over the ₹500 budget: the controller refuses the proposal |
 | `I'd like to order some bread.` | Asks how many, and which bread, instead of inventing an order |
 | `Two white loaves for pickup today at 3 PM.` (sent after 3 PM IST) | Says that 3:00 PM today has already passed on the bakery clock and offers the next available pickup slots; no order slip. If the model proposes the past slot anyway, the controller rejects it, and a confirmation that goes stale is refused when it is executed |
@@ -158,10 +162,10 @@ If Gemini cannot answer, the Order Desk shows a red notice: *Nothing was ordered
 
 | What the trace shows | What it means | What to do |
 |---|---|---|
-| `http_status` **503**, `google_status` `UNAVAILABLE` | Google's service is temporarily overloaded or unavailable. Not caused by Fovea and not a quota problem | Click **Try again** once, after a few seconds |
+| `http_status` **503**, `google_status` `UNAVAILABLE` | Google's service is temporarily overloaded or unavailable. Not caused by Krew.sh and not a quota problem | Click **Try again** once, after a few seconds |
 | `http_status` **429**, `google_status` `RESOURCE_EXHAUSTED`, a `quota` ID naming a per-minute limit | A Gemini rate limit for this API key was reached | Wait for the `retry_after` delay (or about a minute if none is given), then **Try again** once |
 | `http_status` **429**, `google_status` `RESOURCE_EXHAUSTED`, a `quota` ID naming a per-day limit | The daily Gemini quota for this API key is used up | **Try again** will not help today: go to step 3 |
-| No `http_status`; `source` `local_request_cap` (message *Too many AI requests in the last minute…* or *The daily AI request limit (150) has been reached…*) | **Fovea's own** safety cap (8 per minute, 150 per day) stopped the call before it reached Google | Per-minute: wait about a minute. Per-day: go to step 3 |
+| No `http_status`; `source` `local_request_cap` (message *Too many AI requests in the last minute…* or *The daily AI request limit (150) has been reached…*) | **Krew.sh's own** safety cap (8 per minute, 150 per day) stopped the call before it reached Google | Per-minute: wait about a minute. Per-day: go to step 3 |
 | No `http_status`; `error` `timeout` or `connection` | No answer within 60 seconds, or no network connection | Check the connection, then **Try again** once |
 
 The Order Desk banner uses the same short wording for every Gemini 429 (it mentions the free-tier rate limit); the trace tells you which limit it actually was. If a 429 trace has no `quota` field, say only that a Gemini rate limit or quota was reached. Describe the cause from the trace, not from the banner.
@@ -170,18 +174,18 @@ The Order Desk banner uses the same short wording for every Gemini 429 (it menti
 - **Provider rate limit or quota (HTTP 429):** Google refused the request for this API key. A per-minute limit clears after a short wait; a per-day quota does not clear today, so retrying will fail again.
 - **Temporary service unavailability (HTTP 503):** Google's service could not handle the request at that moment; a later attempt may succeed.
 - **Timeout or connection failure:** no answer arrived within 60 seconds, or the network was down.
-- **Fovea's own rate limit:** the local cap (8 per minute, 150 per day) refused the call before anything was sent to Google.
+- **Krew.sh's own rate limit:** the local cap (8 per minute, 150 per day) refused the call before anything was sent to Google.
 
-It does not appear for configuration errors (for example an unavailable model or an invalid key), where retrying cannot help. Each click sends exactly one new request, and that notice then shows *Sent again once.* instead of the button. If the retry also fails, the new failure has its own **Try again** button: do not use it; go to step 3. Retry once at most: Fovea never retries automatically and never switches provider on its own.
+It does not appear for configuration errors (for example an unavailable model or an invalid key), where retrying cannot help. Each click sends exactly one new request, and that notice then shows *Sent again once.* instead of the button. If the retry also fails, the new failure has its own **Try again** button: do not use it; go to step 3. Retry once at most: Krew.sh never retries automatically and never switches provider on its own.
 
-**3. If it still fails, explain and show the earlier successful Gemini run.** Say, choosing the sentence that matches the trace:
+**3. If it still fails, explain and show an earlier successful Gemini run, if there is one.** Say, choosing the sentence that matches the trace:
 > 503: "Google's Gemini service is temporarily unavailable right now. That is on Google's side."
-> 429: "We have reached a Gemini rate limit for this API key; the trace shows which quota."
-> Fovea's cap: "Fovea's own request cap stopped this call before it reached Google; that cap exists to protect the quota."
+> 429: "This API key has reached a Gemini rate limit; the trace shows which quota."
+> Krew.sh's cap: "Krew.sh's own request cap stopped this call before it reached Google; that cap exists to protect the quota."
 
-Then: "Either way the system failed safe: no order, no half-written state, and the failed message is not carried into the conversation." Open **Execution monitor** → run #1, a real Gemini order recorded on 17 December. Its trace shows the full MODEL PROPOSAL → controller → confirmation → verification chain with provider `gemini`.
+Then: "Either way the system failed safe: no order, no half-written state, and the failed message is not carried into the conversation." Open an earlier successful Gemini run in the **Execution monitor**. Its trace shows the full MODEL PROPOSAL → controller → confirmation → verification chain with provider `gemini`.
 
-**4. Last resort: continue with the deterministic test provider on the test database, and say so.** Close the *Fovea API* window, open a new PowerShell window in the `backend` folder and run:
+**4. Last resort: continue with the deterministic test provider on the test database, and say so.** Close the *Krew.sh API* window, open a new PowerShell window in the `backend` folder and run:
 ```powershell
 $env:DATABASE_URL = "postgresql+psycopg://fovea:fovea@localhost:5433/fovea_test"
 $env:LLM_PROVIDER = "deterministic"
