@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Krew.sh: a research prototype where AI agents take real actions (reference agent: bakery pickup ordering) under the rule **"The model proposes. The controller authorises. The service executes. The verifier confirms."** The LLM must never be able to authorise its own actions; success is judged from verified DB state, not model output. Preserve this invariant in every change.
+Krew.sh: an AI-powered bakery operations management platform where AI agents take real actions (reference agent: bakery pickup ordering) under the rule **"The model proposes. The controller authorises. The service executes. The verifier confirms."** The LLM must never be able to authorise its own actions; success is judged from verified DB state, not model output. Preserve this invariant in every change.
 
 Naming: the product is **Krew.sh** and the demo bakery is **Krusty Krumbs**. Internal identifiers deliberately keep the original name `fovea` (databases and credentials, demo password, `localStorage` keys, `FOVEA_*` variables, test names): do not rename them.
 
